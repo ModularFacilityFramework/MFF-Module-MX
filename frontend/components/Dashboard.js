@@ -9,7 +9,7 @@
 // (Preferences/File Upload) exactly, so this stays visually native.
 //
 // Add a new tab here for every real page/section this module grows -
-// OverviewTab is this template's one example tab, PageAccessTab is a
+// OverviewTab is the one placeholder tab from the module template, PageAccessTab is a
 // genuinely reusable pattern (gate this module's own tabs by role), not
 // template filler - keep it as new tabs get added.
 import React, { useEffect, useState } from 'react';
@@ -75,7 +75,7 @@ function Dashboard({ coreApi }) {
   const [activeTab, setActiveTab] = usePageState(`${manifest.id}.dashboard.tab`, 'overview', ALL_TAB_KEYS);
 
   useEffect(() => {
-    api.get('/example/page-access')
+    api.get('/mx/page-access')
       .then(res => setAccess(res.data.access))
       .catch(() => setAccess({}));
   }, [api]);

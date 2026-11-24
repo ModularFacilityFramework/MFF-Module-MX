@@ -10,7 +10,7 @@
 //   - registerMenuPage: gets its own standalone page, reached via a button in
 //     the left-hand sidebar and its own route. Good for a module with enough
 //     of its own UI to deserve a full page.
-// This template registers both, pointed at the same Dashboard component
+// This module registers both, pointed at the same Dashboard component
 // (see frontend/components/Dashboard.js - the module's own tab bar,
 // styled per docs/MFF-Core_module-ui-guide.md), so both wiring paths are exercised.
 // Delete whichever this module doesn't need.
