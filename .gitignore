@@ -1,7 +1,7 @@
 node_modules/
-# Written by mff-core's install/update flow at this module's own root - real
-# database credentials for a real installed clone.
-/.env
+# This module never has an .env (docs/MFF-Core_env-policy.md); ignored only so
+# that a stray one can never be committed.
+.env
 *.log
 npm-debug.log*
 .DS_Store
