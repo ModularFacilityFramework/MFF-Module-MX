@@ -158,7 +158,7 @@ function FoldersView({ coreApi, canManage }) {
         <form onSubmit={add} style={styles.toolbar} aria-label="Add a folder">
           <input
             style={{ ...styles.input, minWidth: '320px', flex: '1 1 320px' }}
-            placeholder="/path/to/mx/data"
+            placeholder="/home/... (a folder inside /home)"
             aria-label="Folder path"
             value={draft.path}
             onChange={e => setDraft({ ...draft, path: e.target.value })}

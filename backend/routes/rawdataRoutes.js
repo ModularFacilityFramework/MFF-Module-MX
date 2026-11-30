@@ -16,6 +16,9 @@
 const express = require('express');
 
 const MAX_PATH = 2048;
+// Folders may only be chosen at or below this place (user's rule, 30/11/2026):
+// nothing above it is shown or accepted.
+const FOLDER_ROOT = '/home';
 const FILES_ALL_LIMIT = 20000;   // up to this many files a folder is sent whole and sorted in the browser
 const FILES_PAGE_SIZE = 500;     // above it, the server sorts, filters and pages
 const SEARCH_PAGE_SIZE = 200;
@@ -238,7 +241,10 @@ module.exports = function buildRouter(coreApi) {
     const role = req.body && req.body.role === 'exclude' ? 'exclude' : 'scan';
     const note = typeof (req.body && req.body.note) === 'string' ? req.body.note.trim().slice(0, 255) || null : null;
     if (!path) {
-      return res.status(400).json({ error: 'Give an absolute folder path, such as /data/mx (not /, no "." or ".." parts).' });
+      return res.status(400).json({ error: `Give an absolute folder path inside ${FOLDER_ROOT}, such as ${FOLDER_ROOT}/mx (no "." or ".." parts).` });
+    }
+    if (!within(path, FOLDER_ROOT)) {
+      return res.status(400).json({ error: `Only folders inside ${FOLDER_ROOT} can be added.` });
     }
 
     await conn.beginTransaction();
@@ -495,3 +501,4 @@ module.exports = function buildRouter(coreApi) {
 };
 
 module.exports.normalizePath = normalizePath;
+module.exports.FOLDER_ROOT = FOLDER_ROOT;
