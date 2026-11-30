@@ -85,7 +85,7 @@ function Dashboard({ coreApi }) {
       .then(res => setAccess(res.data.access))
       .catch(() => setAccess({}));
     api.get('/mx/rawdata/me')
-      .then(res => setRawdata({ canManage: Boolean(res.data.canManage) }))
+      .then(res => setRawdata({ canManage: Boolean(res.data.canManage), folderPicker: Boolean(res.data.folderPicker) }))
       .catch(() => setRawdata(false));
   }, [api]);
 
@@ -115,7 +115,7 @@ function Dashboard({ coreApi }) {
         ))}
       </div>
       <div style={contentPanelStyle}>
-        <ActiveComponent coreApi={coreApi} canManage={Boolean(rawdata && rawdata.canManage)} />
+        <ActiveComponent coreApi={coreApi} canManage={Boolean(rawdata && rawdata.canManage)} folderPicker={Boolean(rawdata && rawdata.folderPicker)} />
       </div>
     </div>
   );

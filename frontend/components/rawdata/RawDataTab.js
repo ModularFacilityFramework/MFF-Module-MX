@@ -40,7 +40,7 @@ function ScannerStatus({ coreApi }) {
   );
 }
 
-function RawDataTab({ coreApi, canManage }) {
+function RawDataTab({ coreApi, canManage, folderPicker }) {
   const { usePageState } = coreApi;
   const [view, setView] = usePageState('mx.rawdata.view', 'datasets', VIEWS.map(v => v.key));
   const [datasetId, setDatasetId] = usePageState('mx.rawdata.dataset', null, isDatasetId);
@@ -63,7 +63,7 @@ function RawDataTab({ coreApi, canManage }) {
         ? <DatasetView key={datasetId} coreApi={coreApi} datasetId={datasetId} onBack={() => setDatasetId(null)} onMissing={missing} />
         : <DatasetsView coreApi={coreApi} onOpen={open} />)}
       {view === 'search' && <SearchView coreApi={coreApi} onOpenDataset={open} />}
-      {view === 'folders' && <FoldersView coreApi={coreApi} canManage={canManage} />}
+      {view === 'folders' && <FoldersView coreApi={coreApi} canManage={canManage} folderPicker={folderPicker} />}
     </div>
   );
 }

@@ -63,6 +63,16 @@ const SCAN_REASONS = {
   invalid_params: 'Nucleo did not accept the request.',
   error: 'The request to Nucleo failed.'
 };
+// Answers of core's coreApi.serverFolders.check (core 0.1.244+).
+const FOLDER_CHECK = {
+  invalid: 'This is not a folder that can be added.',
+  not_found: 'This folder does not exist on the server.',
+  denied: 'This folder cannot be used (not readable, a link, hidden or excluded).',
+  timeout: 'The server took too long to look at this folder. Try again.',
+  busy: 'The server is busy. Try again.',
+  error: 'The folder could not be checked.'
+};
+
 function scanErrorText(result) {
   const base = SCAN_REASONS[result && result.reason] || SCAN_REASONS.error;
   return result && result.error ? `${base} (${result.error})` : base;
@@ -125,6 +135,26 @@ module.exports = function buildRouter(coreApi) {
   }
 
   const nucleoReady = () => Boolean(coreApi.nucleo && typeof coreApi.nucleo.submit === 'function');
+  // Core's shared server-folder browser (core 0.1.244+): lists /home as the
+  // MFF server sees it, never links or hidden folders.
+  const foldersReady = () => Boolean(coreApi.serverFolders && typeof coreApi.serverFolders.route === 'function' && typeof coreApi.serverFolders.check === 'function');
+
+  // Excluded places are never shown in the folder browser.
+  async function excludedPaths() {
+    let conn;
+    try {
+      conn = await coreApi.pool.getConnection();
+      const rows = await conn.query("SELECT path FROM mx_added_folders WHERE role = 'exclude' AND enabled = 1");
+      return rows.map(r => r.path);
+    } finally {
+      if (conn) conn.release();
+    }
+  }
+
+  if (foldersReady()) {
+    router.get('/rawdata/server-folders', coreApi.authenticateToken, refuseIndirect,
+      coreApi.serverFolders.route('rawdata_manage', { exclude: () => excludedPaths() }));
+  }
 
   // Never throws (core's helper does not either).
   async function requestScan(folder, user) {
@@ -184,7 +214,7 @@ module.exports = function buildRouter(coreApi) {
   // What this user may do in the tab.
   router.get('/rawdata/me', read, async (req, res) => {
     try {
-      res.json({ canManage: await canManage(req.user) });
+      res.json({ canManage: await canManage(req.user), folderPicker: foldersReady() });
     } catch (err) {
       res.status(500).json({ error: 'Failed to check access', message: err.message });
     }
@@ -237,7 +267,7 @@ module.exports = function buildRouter(coreApi) {
   }));
 
   router.post('/rawdata/folders', manage, (req, res) => withConn(res, 'add the folder', async conn => {
-    const path = normalizePath(req.body && req.body.path);
+    let path = normalizePath(req.body && req.body.path);
     const role = req.body && req.body.role === 'exclude' ? 'exclude' : 'scan';
     const note = typeof (req.body && req.body.note) === 'string' ? req.body.note.trim().slice(0, 255) || null : null;
     if (!path) {
@@ -245,6 +275,24 @@ module.exports = function buildRouter(coreApi) {
     }
     if (!within(path, FOLDER_ROOT)) {
       return res.status(400).json({ error: `Only folders inside ${FOLDER_ROOT} can be added.` });
+    }
+    if (path === FOLDER_ROOT) {
+      return res.status(400).json({ error: `Choose a folder inside ${FOLDER_ROOT}, not all of ${FOLDER_ROOT}.` });
+    }
+    // A folder to scan must be a real folder on the server: core checks it
+    // (no links, nothing hidden or excluded) and gives the path to store.
+    // Exclusions stay typed paths, since they may point inside an archive.
+    if (role === 'scan' && foldersReady()) {
+      const checked = await coreApi.serverFolders.check(path, { exclude: await excludedPaths() });
+      if (!checked || !checked.ok) {
+        const reason = (checked && checked.reason) || 'error';
+        const status = reason === 'timeout' || reason === 'busy' ? 503 : 400;
+        return res.status(status).json({ error: `${path}: ${FOLDER_CHECK[reason] || FOLDER_CHECK.error}`, reason });
+      }
+      path = checked.path;
+      if (!within(path, FOLDER_ROOT) || path === FOLDER_ROOT) {
+        return res.status(400).json({ error: `Only folders inside ${FOLDER_ROOT} can be added.` });
+      }
     }
 
     await conn.beginTransaction();

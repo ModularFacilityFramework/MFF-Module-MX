@@ -38,9 +38,13 @@ function scanMessage(scan) {
 const EMPTY_DRAFT = { path: '', role: 'scan', note: '' };
 const isDraft = v => v && typeof v === 'object' && typeof v.path === 'string' && (v.role === 'scan' || v.role === 'exclude');
 
-function FoldersView({ coreApi, canManage }) {
+function FoldersView({ coreApi, canManage, folderPicker }) {
   const { api, usePageState, useSortedRows } = coreApi;
-  const { SortHeader } = coreApi.ui;
+  const { SortHeader, ServerFolderPicker } = coreApi.ui;
+  // Core's server-folder browser (core 0.1.244+): Add folder picks a folder
+  // inside /home instead of typing it. Without it, the path is typed.
+  const pickerReady = Boolean(folderPicker && ServerFolderPicker);
+  const [adding, setAdding] = usePageState('mx.rawdata.folders.adding', false, v => typeof v === 'boolean');
   const [folders, setFolders] = useState(null);
   const [scanning, setScanning] = useState({ available: true });
   const [error, setError] = useState('');
@@ -93,14 +97,30 @@ function FoldersView({ coreApi, canManage }) {
     removedBy: r => r.removed_by_name
   }, { rememberAs: 'mx.rawdata.folders.removedTable' });
 
+  const addedMessage = data => `${data.path} ${data.role === 'exclude' ? 'is now excluded' : 'was added'}${data.readded ? ' again; its earlier records are back' : ''}.${scanMessage(data.scan)}`;
+
+  // From the folder browser. A rejection is shown in the browser, which stays open.
+  async function chooseFolder(path) {
+    let res;
+    try {
+      res = await api.post('/mx/rawdata/folders', { path, role: 'scan' });
+    } catch (err) {
+      throw new Error(errorText(err));
+    }
+    setAdding(false);
+    setError('');
+    setMessage(addedMessage(res.data));
+    load();
+  }
+
   function add(e) {
     e.preventDefault();
     setBusy(true);
     setError('');
     setMessage('');
-    api.post('/mx/rawdata/folders', draft)
+    api.post('/mx/rawdata/folders', pickerReady ? { ...draft, role: 'exclude' } : draft)
       .then(res => {
-        setMessage(`${res.data.path} ${res.data.role === 'exclude' ? 'is now excluded' : 'was added'}${res.data.readded ? ' again; its earlier records are back' : ''}.${scanMessage(res.data.scan)}`);
+        setMessage(addedMessage(res.data));
         resetDraft();
         load();
       })
@@ -154,7 +174,36 @@ function FoldersView({ coreApi, canManage }) {
         <div style={styles.warn}>Scan states could not be read: {scanning.error}{scanning.stale ? ' Unfinished scans show their last known state.' : ''}</div>
       )}
 
-      {canManage && (
+      {canManage && pickerReady && (
+        <div>
+          <div style={styles.toolbar}>
+            <button type="button" style={styles.button} onClick={() => setAdding(true)}>Add folder…</button>
+            <span style={styles.hint}>Choose a folder inside /home on the MFF server.</span>
+          </div>
+          <form onSubmit={add} style={styles.toolbar} aria-label="Exclude a place">
+            <input
+              style={{ ...styles.input, minWidth: '320px', flex: '1 1 320px' }}
+              placeholder="A place inside /home never to scan (may be inside an archive)"
+              aria-label="Place to exclude"
+              value={draft.path}
+              onChange={e => setDraft({ ...draft, path: e.target.value })}
+            />
+            <input style={styles.input} placeholder="Note (optional)" aria-label="Note" value={draft.note} onChange={e => setDraft({ ...draft, note: e.target.value })} />
+            <button type="submit" style={styles.buttonPlain} disabled={busy || !draft.path.trim()}>{busy ? 'Excluding...' : 'Exclude'}</button>
+          </form>
+          {adding && (
+            <ServerFolderPicker
+              endpoint="/mx/rawdata/server-folders"
+              rememberAs="mx.rawdata.addFolder"
+              title="Add a raw data folder"
+              onChoose={chooseFolder}
+              onCancel={() => setAdding(false)}
+            />
+          )}
+        </div>
+      )}
+
+      {canManage && !pickerReady && (
         <form onSubmit={add} style={styles.toolbar} aria-label="Add a folder">
           <input
             style={{ ...styles.input, minWidth: '320px', flex: '1 1 320px' }}
