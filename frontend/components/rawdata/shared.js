@@ -17,17 +17,31 @@ export function formatCount(value) {
   return Number.isFinite(n) ? n.toLocaleString('en-GB') : '';
 }
 
-// Every date MX shows goes through here: always day month year,
+// Every date MX shows goes through formatDate: always day month year,
 // "dd/MM/yyyy HH:mm" in the browser's local time (user's rule, 30/11/2026;
-// never the locale default). The server sends UTC ISO text, used only for
-// storage, APIs and sorting. To be replaced by core's shared date formatter
-// once mff-core announces it.
+// never the locale default). The server sends UTC ISO text with its Z, used
+// only for storage, APIs and sorting. Core's shared formatter
+// (coreApi.dates.formatDateTime, core v0.1.247) is used once frontend/index.js
+// hands it over; the local version below is only for an older core.
+let coreDates = null;
+export function setCoreDates(dates) {
+  coreDates = dates && typeof dates.formatDateTime === 'function' ? dates : null;
+}
 const pad = n => String(n).padStart(2, '0');
 export function formatDate(iso) {
   if (!iso) return '';
+  if (coreDates) return coreDates.formatDateTime(iso, '');
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// A UTC time written without a zone ("2026-11-30 14:05:00", as the scanner may
+// write its heartbeat) gets its Z, so it is read as UTC and not as local time.
+export function asUtc(v) {
+  if (typeof v !== 'string') return v;
+  const t = v.trim();
+  return /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(t) ? `${t.replace(' ', 'T')}Z` : t;
 }
 
 // A folder inside an archive is shown as "<archive path> ▸ <path inside>".

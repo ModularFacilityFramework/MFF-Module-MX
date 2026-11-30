@@ -6,7 +6,7 @@ import DatasetsView from './DatasetsView';
 import DatasetView from './DatasetView';
 import FoldersView from './FoldersView';
 import SearchView from './SearchView';
-import { formatDate, styles } from './shared';
+import { asUtc, formatDate, styles } from './shared';
 
 const VIEWS = [
   { key: 'datasets', label: 'Datasets' },
@@ -25,14 +25,15 @@ function ScannerStatus({ coreApi }) {
   const byKey = Object.fromEntries(state.state.map(r => [r.k, r]));
   const beat = byKey['scanner.heartbeat'];
   if (!beat) return <p style={styles.hint}>The scanner has not reported yet.</p>;
-  const beatAt = Date.parse(beat.v || beat.updated_at);
+  const beatText = asUtc(beat.v) || beat.updated_at;
+  const beatAt = Date.parse(beatText);
   const stale = !Number.isFinite(beatAt) || Date.parse(state.now) - beatAt > HEARTBEAT_STALE_MS;
   const running = byKey['scan.running'] && byKey['scan.running'].v;
   const current = byKey['scan.current_path'] && byKey['scan.current_path'].v;
   const lastError = byKey['scan.last_error'] && byKey['scan.last_error'].v;
   return (
     <p style={styles.hint}>
-      Scanner {stale ? `last seen ${formatDate(beat.v || beat.updated_at)}` : 'running'}
+      Scanner {stale ? `last seen ${formatDate(beatText)}` : 'running'}
       {running && !stale ? `, scanning ${current || 'a folder'}` : ''}
       {byKey['scanner.version'] && byKey['scanner.version'].v ? ` (version ${byKey['scanner.version'].v})` : ''}.
       {lastError && <span style={{ color: '#a00' }}> Last error: {lastError}</span>}
