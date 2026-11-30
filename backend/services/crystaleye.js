@@ -9,8 +9,12 @@
 //          403 requester cannot write the project, 404 cannot see it, 409 template or archived
 //   GET    /external/plate-links?requestId=  -> { links: [...] }
 //   DELETE /external/plate-links/<barcode>?requestId=
-// The lists of plate formats (RockMaker containers) and screens are not
-// agreed yet: options() answers "not available" until they are.
+// CrystalEye has no list of plate formats (RockMaker containers) or screens
+// yet (crystaleye 0.1.14): options() answers "not available", and the form
+// lets people type them.
+// MX lists "crystaleye" in its manifest requires (CrystalEye requires only
+// "science", so there is no loop): /external routes accept only delegated
+// calls from mx.
 // Never throws.
 
 const MODULE = 'crystaleye';
@@ -42,7 +46,7 @@ module.exports = function crystaleye(coreApi) {
   return {
     // { available, formats: [{ id, name }], screens: [{ id, name }], error }
     async options() {
-      return { available: false, formats: [], screens: [], error: 'CrystalEye does not offer its lists of plate formats and screens yet.' };
+      return { available: false, formats: [], screens: [], error: 'CrystalEye has no list of plate formats or screens yet.' };
     },
 
     // Link one barcode to the request's project. -> { ok, error }
