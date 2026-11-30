@@ -65,10 +65,15 @@ function scanErrorText(result) {
   return result && result.error ? `${base} (${result.error})` : base;
 }
 
-// The parts of core's job object the tab shows.
-function publicJob(job, stale) {
-  if (!job) return null;
-  const by = job.requestedBy;
+// A real job from core (an unreachable Nucleo may give null or {}).
+const isJob = job => Boolean(job && typeof job === 'object' && job.jobId);
+
+// The parts of core's job object the tab shows. requestedBy is an MFF user id;
+// names maps ids to display names (a deleted user's id may match nobody).
+// stale is set by core on an unfinished job whose state is the last known one.
+function publicJob(job, names) {
+  if (!isJob(job)) return null;
+  const byId = job.requestedBy === null || job.requestedBy === undefined ? null : Number(job.requestedBy);
   return {
     jobId: job.jobId,
     state: job.state,
@@ -78,8 +83,9 @@ function publicJob(job, stale) {
     finishedAt: job.finishedAt || null,
     error: job.error || null,
     progress: job.progress || null,
-    requestedBy: by && typeof by === 'object' ? (by.username || null) : (by || null),
-    stale: Boolean(stale || job.stale)
+    requestedById: byId,
+    requestedBy: byId !== null && names ? names[byId] || null : null,
+    stale: Boolean(job.stale)
   };
 }
 
@@ -136,20 +142,27 @@ module.exports = function buildRouter(coreApi) {
     return { ok: false, reason: result.reason || 'error', error: scanErrorText(result), job: publicJob(result.job) };
   }
 
+  // ok false: Nucleo could not be asked. Jobs given anyway are the last known
+  // ones (core marks the unfinished ones stale); a missing job then means
+  // "not known", not "never scanned".
   async function latestJobs(ids) {
-    if (!nucleoReady() || !ids.length) return { available: nucleoReady(), jobs: {} };
+    if (!nucleoReady() || !ids.length) return { available: nucleoReady(), ok: nucleoReady(), jobs: {} };
+    let r;
     try {
-      const r = await coreApi.nucleo.latest(ids.map(scanKey));
-      if (!r || (!r.ok && !r.jobs)) return { available: true, jobs: {}, reason: r && r.reason, error: scanErrorText(r) };
-      return { available: true, jobs: r.jobs || {}, stale: Boolean(r.stale), reason: r.ok ? null : r.reason, error: r.ok ? null : scanErrorText(r) };
+      r = await coreApi.nucleo.latest(ids.map(scanKey));
     } catch (err) {
-      return { available: true, jobs: {}, reason: 'error', error: scanErrorText({ reason: 'error', error: err.message }) };
+      r = { ok: false, reason: 'error', error: err.message };
     }
+    const raw = (r && r.jobs && typeof r.jobs === 'object') ? r.jobs : {};
+    const jobs = Object.fromEntries(Object.entries(raw).filter(([, job]) => isJob(job)));
+    const ok = Boolean(r && r.ok);
+    return { available: true, ok, jobs, reason: ok ? null : (r && r.reason) || 'error', error: ok ? null : scanErrorText(r) };
   }
 
   async function cancelActive(folderId, user) {
     const latest = await latestJobs([folderId]);
     const job = latest.jobs[scanKey(folderId)];
+    if (!job && !latest.ok) return { ok: false, reason: latest.reason, error: latest.error };
     if (!job || job.finished) return null;
     try {
       return await coreApi.nucleo.cancel(job.jobId, { requestedBy: user });
@@ -188,23 +201,34 @@ module.exports = function buildRouter(coreApi) {
               ${utc('scan_started_at')} AS scan_started_at, ${utc('scan_finished_at')} AS scan_finished_at, scan_error
          FROM mx_added_folders ORDER BY path`
     );
-    const ids = [...new Set(rows.flatMap(r => [r.added_by, r.removed_by]).filter(Boolean))];
+    const latest = await latestJobs(rows.filter(r => r.enabled && r.role === 'scan').map(r => r.id));
+    const jobUserIds = Object.values(latest.jobs).map(j => j.requestedBy).filter(id => id !== null && id !== undefined).map(Number);
+    const ids = [...new Set([...rows.flatMap(r => [r.added_by, r.removed_by]), ...jobUserIds].filter(Boolean))];
     let names = {};
     if (ids.length && typeof coreApi.listUsers === 'function') {
       const users = await coreApi.listUsers();
       names = Object.fromEntries(users.filter(u => ids.includes(u.id)).map(u => [u.id, [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username]));
     }
-    const latest = await latestJobs(rows.filter(r => r.enabled && r.role === 'scan').map(r => r.id));
-    const folders = rows.map(r => ({
-      ...r,
-      enabled: Boolean(r.enabled),
-      added_by_name: names[r.added_by] || null,
-      removed_by_name: names[r.removed_by] || null,
-      job: r.enabled && r.role === 'scan' ? publicJob(latest.jobs[scanKey(r.id)], latest.stale) : null
-    }));
+    const folders = rows.map(r => {
+      const scanned = r.enabled && r.role === 'scan';
+      const job = scanned ? publicJob(latest.jobs[scanKey(r.id)], names) : null;
+      return {
+        ...r,
+        enabled: Boolean(r.enabled),
+        added_by_name: names[r.added_by] || null,
+        removed_by_name: names[r.removed_by] || null,
+        job,
+        // Nucleo could not be asked and nothing is known about this folder's scan.
+        jobUnknown: Boolean(scanned && !job && !latest.ok)
+      };
+    });
     res.json({
       folders,
-      scanning: { available: latest.available, stale: Boolean(latest.stale), error: latest.available ? latest.error || null : SCAN_REASONS.not_available }
+      scanning: {
+        available: latest.available,
+        stale: folders.some(f => f.job && f.job.stale),
+        error: latest.available ? latest.error : SCAN_REASONS.not_available
+      }
     });
   }));
 

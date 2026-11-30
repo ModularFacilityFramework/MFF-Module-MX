@@ -14,14 +14,14 @@ function jobLabel(job) {
   return !job.finished && fraction !== null && fraction > 0 ? `${label} ${Math.round(fraction * 100)}%` : label;
 }
 
-function JobCell({ job }) {
-  if (!job) return <span style={{ color: '#777' }}>No scan asked yet</span>;
+function JobCell({ job, unknown }) {
+  if (!job) return <span style={{ color: '#777' }}>{unknown ? 'Not known just now' : 'No scan asked yet'}</span>;
   const when = job.finished ? job.finishedAt : job.startedAt || job.createdAt;
   return (
     <div>
       <strong style={{ color: job.state === 'failed' ? '#a00' : job.finished ? '#333' : '#0a5' }}>{jobLabel(job)}</strong>
       {when && <span style={{ color: '#666' }}> {formatDate(when)}</span>}
-      {job.requestedBy && <div style={{ fontSize: '12px', color: '#666' }}>asked by {job.requestedBy}</div>}
+      {job.requestedById !== null && <div style={{ fontSize: '12px', color: '#666' }}>asked by {job.requestedBy || `user ${job.requestedById}`}</div>}
       {!job.finished && job.progress && job.progress.message && <div style={{ fontSize: '12px', color: '#555', wordBreak: 'break-all' }}>{job.progress.message}</div>}
       {job.error && <div style={{ fontSize: '12px', color: '#a00' }}>{job.error}</div>}
       {job.stale && <div style={{ fontSize: '12px', color: '#856404' }}>last known state</div>}
@@ -140,8 +140,9 @@ function FoldersView({ coreApi, canManage }) {
       {error && <div style={styles.error}>{error}</div>}
       {message && <div style={styles.warn}>{message}</div>}
       {!scanning.available && <div style={styles.warn}>Scans cannot be started from here: {scanning.error}</div>}
-      {scanning.available && scanning.error && <div style={styles.warn}>Scan states could not be read: {scanning.error}</div>}
-      {scanning.stale && <div style={styles.warn}>Nucleo cannot be reached: scan states are the last known ones.</div>}
+      {scanning.available && scanning.error && (
+        <div style={styles.warn}>Scan states could not be read: {scanning.error}{scanning.stale ? ' Unfinished scans show their last known state.' : ''}</div>
+      )}
 
       {canManage && (
         <form onSubmit={add} style={styles.toolbar} aria-label="Add a folder">
@@ -189,7 +190,7 @@ function FoldersView({ coreApi, canManage }) {
                     {f.scan_error && <div style={{ color: '#a00', fontSize: '12px' }}>{f.scan_error}</div>}
                   </td>
                   <td style={styles.td}>{f.role === 'exclude' ? '' : formatDate(f.scan_finished_at)}</td>
-                  <td style={styles.td}>{f.role === 'exclude' ? '' : <JobCell job={f.job} />}</td>
+                  <td style={styles.td}>{f.role === 'exclude' ? '' : <JobCell job={f.job} unknown={f.jobUnknown} />}</td>
                   <td style={styles.td}>{formatDate(f.added_at)}</td>
                   <td style={styles.td}>{f.added_by_name || ''}</td>
                   <td style={styles.td}>{f.note || ''}</td>
