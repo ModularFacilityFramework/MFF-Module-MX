@@ -3,8 +3,14 @@
 // lists what it wrote, and lets managers add, remove and exclude folders.
 // Table contract: backend/db/schema.sql (agreed with guida-mx).
 //
+// Scans: Add folder and Rescan send guida-MX's "rawscan" task to Nucleo
+// through core's coreApi.nucleo (core 0.1.242+, manifest nucleoTasks); this
+// module never scans itself. One job per folder: the job key is
+// mx:folder:<id>, and core returns the folder's unfinished job instead of
+// starting a second one. Core keeps the jobs; the tab polls their state.
+//
 // Pages (module.manifest.json): rawdata = see the tab; rawdata_manage = also
-// add, remove and exclude folders. Writes are refused for calls made by
+// add, remove and exclude folders, and start or stop scans. Writes are refused for calls made by
 // another module or in the background; core already refuses them under
 // "view as".
 const express = require('express');
@@ -41,6 +47,42 @@ function escapeLike(text) {
   return text.replace(/[\\%_]/g, ch => '\\' + ch);
 }
 
+const SCAN_APP = 'guidamx';
+const SCAN_TASK = 'rawscan';
+const scanKey = id => `mx:folder:${id}`;
+
+const SCAN_REASONS = {
+  not_available: 'This MFF has no connection to Nucleo (core 0.1.242 or later is needed).',
+  not_configured: 'Scanning through Nucleo is not set up on this server.',
+  unreachable: 'Nucleo cannot be reached just now.',
+  refused: 'Nucleo refused the request.',
+  not_found: 'Nucleo does not know this job.',
+  invalid_params: 'Nucleo did not accept the request.',
+  error: 'The request to Nucleo failed.'
+};
+function scanErrorText(result) {
+  const base = SCAN_REASONS[result && result.reason] || SCAN_REASONS.error;
+  return result && result.error ? `${base} (${result.error})` : base;
+}
+
+// The parts of core's job object the tab shows.
+function publicJob(job, stale) {
+  if (!job) return null;
+  const by = job.requestedBy;
+  return {
+    jobId: job.jobId,
+    state: job.state,
+    finished: Boolean(job.finished),
+    createdAt: job.createdAt || null,
+    startedAt: job.startedAt || null,
+    finishedAt: job.finishedAt || null,
+    error: job.error || null,
+    progress: job.progress || null,
+    requestedBy: by && typeof by === 'object' ? (by.username || null) : (by || null),
+    stale: Boolean(stale || job.stale)
+  };
+}
+
 function toInt(value, fallback) {
   const n = Number.parseInt(value, 10);
   return Number.isFinite(n) && n >= 0 ? n : fallback;
@@ -70,6 +112,49 @@ module.exports = function buildRouter(coreApi) {
       return res.status(500).json({ error: `Failed to ${what}`, message: err.message });
     } finally {
       if (conn) conn.release();
+    }
+  }
+
+  const nucleoReady = () => Boolean(coreApi.nucleo && typeof coreApi.nucleo.submit === 'function');
+
+  // Never throws (core's helper does not either).
+  async function requestScan(folder, user) {
+    if (!nucleoReady()) return { ok: false, reason: 'not_available' };
+    try {
+      return await coreApi.nucleo.submit({
+        app: SCAN_APP, task: SCAN_TASK, params: { folder_id: folder.id },
+        key: scanKey(folder.id), title: folder.path, requestedBy: user
+      });
+    } catch (err) {
+      return { ok: false, reason: 'error', error: err.message };
+    }
+  }
+
+  function scanAnswer(result) {
+    if (result.ok) return { ok: true, alreadyRunning: Boolean(result.alreadyRunning), job: publicJob(result.job) };
+    // A failed submit that has a job may still have started: the tab follows it.
+    return { ok: false, reason: result.reason || 'error', error: scanErrorText(result), job: publicJob(result.job) };
+  }
+
+  async function latestJobs(ids) {
+    if (!nucleoReady() || !ids.length) return { available: nucleoReady(), jobs: {} };
+    try {
+      const r = await coreApi.nucleo.latest(ids.map(scanKey));
+      if (!r || (!r.ok && !r.jobs)) return { available: true, jobs: {}, reason: r && r.reason, error: scanErrorText(r) };
+      return { available: true, jobs: r.jobs || {}, stale: Boolean(r.stale), reason: r.ok ? null : r.reason, error: r.ok ? null : scanErrorText(r) };
+    } catch (err) {
+      return { available: true, jobs: {}, reason: 'error', error: scanErrorText({ reason: 'error', error: err.message }) };
+    }
+  }
+
+  async function cancelActive(folderId, user) {
+    const latest = await latestJobs([folderId]);
+    const job = latest.jobs[scanKey(folderId)];
+    if (!job || job.finished) return null;
+    try {
+      return await coreApi.nucleo.cancel(job.jobId, { requestedBy: user });
+    } catch (err) {
+      return { ok: false, reason: 'error', error: err.message };
     }
   }
 
@@ -109,13 +194,18 @@ module.exports = function buildRouter(coreApi) {
       const users = await coreApi.listUsers();
       names = Object.fromEntries(users.filter(u => ids.includes(u.id)).map(u => [u.id, [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username]));
     }
+    const latest = await latestJobs(rows.filter(r => r.enabled && r.role === 'scan').map(r => r.id));
     const folders = rows.map(r => ({
       ...r,
       enabled: Boolean(r.enabled),
       added_by_name: names[r.added_by] || null,
-      removed_by_name: names[r.removed_by] || null
+      removed_by_name: names[r.removed_by] || null,
+      job: r.enabled && r.role === 'scan' ? publicJob(latest.jobs[scanKey(r.id)], latest.stale) : null
     }));
-    res.json({ folders });
+    res.json({
+      folders,
+      scanning: { available: latest.available, stale: Boolean(latest.stale), error: latest.available ? latest.error || null : SCAN_REASONS.not_available }
+    });
   }));
 
   router.post('/rawdata/folders', manage, (req, res) => withConn(res, 'add the folder', async conn => {
@@ -164,7 +254,8 @@ module.exports = function buildRouter(coreApi) {
         id = Number(result.insertId);
       }
       await conn.commit();
-      return res.status(same ? 200 : 201).json({ id, path, role, readded: Boolean(same) });
+      const scan = role === 'scan' ? scanAnswer(await requestScan({ id, path }, req.user)) : null;
+      return res.status(same ? 200 : 201).json({ id, path, role, readded: Boolean(same), scan });
     } catch (err) {
       await conn.rollback();
       throw err;
@@ -173,14 +264,45 @@ module.exports = function buildRouter(coreApi) {
 
   // Takes a folder (or an exclusion) off the list. Its records are kept and
   // come back if the folder is added again.
+  // A scan still running for it is stopped first.
   router.delete('/rawdata/folders/:id', manage, (req, res) => withConn(res, 'remove the folder', async conn => {
     const id = toInt(req.params.id, 0);
-    const result = await conn.query(
+    const [folder] = await conn.query('SELECT id, role FROM mx_added_folders WHERE id = ? AND enabled = 1', [id]);
+    if (!folder) return res.status(404).json({ error: 'No such folder on the list.' });
+    const cancel = folder.role === 'scan' ? await cancelActive(id, req.user) : null;
+    await conn.query(
       'UPDATE mx_added_folders SET enabled = 0, removed_by = ?, removed_at = UTC_TIMESTAMP() WHERE id = ? AND enabled = 1',
       [req.user.id, id]
     );
-    if (!result.affectedRows) return res.status(404).json({ error: 'No such folder on the list.' });
-    return res.json({ success: true });
+    return res.json({
+      success: true,
+      scanStopped: Boolean(cancel && cancel.ok),
+      scanStopError: cancel && !cancel.ok ? scanErrorText(cancel) : null
+    });
+  }));
+
+  // Rescan: ask Nucleo for a new scan of one folder. While the folder's last
+  // job is unfinished, that job is returned instead (alreadyRunning).
+  router.post('/rawdata/folders/:id/scan', manage, (req, res) => withConn(res, 'request a scan', async conn => {
+    const id = toInt(req.params.id, 0);
+    const [folder] = await conn.query("SELECT id, path FROM mx_added_folders WHERE id = ? AND enabled = 1 AND role = 'scan'", [id]);
+    if (!folder) return res.status(404).json({ error: 'No such scanned folder on the list.' });
+    const answer = scanAnswer(await requestScan(folder, req.user));
+    if (answer.ok) return res.json(answer);
+    const status = answer.reason === 'not_available' || answer.reason === 'not_configured' || answer.reason === 'unreachable' ? 503 : 502;
+    return res.status(status).json(answer);
+  }));
+
+  // Stop the folder's unfinished scan.
+  router.post('/rawdata/folders/:id/scan/cancel', manage, (req, res) => withConn(res, 'stop the scan', async conn => {
+    const id = toInt(req.params.id, 0);
+    const [folder] = await conn.query("SELECT id FROM mx_added_folders WHERE id = ? AND role = 'scan'", [id]);
+    if (!folder) return res.status(404).json({ error: 'No such scanned folder on the list.' });
+    if (!nucleoReady()) return res.status(503).json({ error: SCAN_REASONS.not_available });
+    const result = await cancelActive(id, req.user);
+    if (!result) return res.status(409).json({ error: 'No scan is running for this folder.' });
+    if (!result.ok) return res.status(502).json({ error: scanErrorText(result) });
+    return res.json({ ok: true, job: publicJob(result.job) });
   }));
 
   // ---- Datasets ------------------------------------------------------------

@@ -1,7 +1,7 @@
 {
   "id": "mx",
   "label": "MX",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "tablePrefix": "mx_",
   "mountPath": "/mx",
   "backendEntry": "backend/index.js",
@@ -14,6 +14,12 @@
     {
       "key": "rawdata_manage",
       "label": "Raw data: manage folders"
+    }
+  ],
+  "nucleoTasks": [
+    {
+      "app": "guidamx",
+      "task": "rawscan"
     }
   ]
 }

@@ -1,7 +1,39 @@
 // The folders the scanner works on: scanned folders and excluded places.
-// Managers add, remove and exclude here; the scanner reads this list.
+// Managers add, remove and exclude here, and start or stop scans: Add folder
+// and Rescan ask Nucleo (through MX's backend and core) to run guida-MX's scan.
 import React, { useCallback, useEffect, useState } from 'react';
 import { SCAN_STATE_LABELS, errorText, formatDate, styles } from './shared';
+
+const POLL_MS = 5000;
+const JOB_LABELS = { queued: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Stopped' };
+
+function jobLabel(job) {
+  if (!job) return '';
+  const label = JOB_LABELS[job.state] || job.state;
+  const fraction = job.progress && Number.isFinite(Number(job.progress.fraction)) ? Number(job.progress.fraction) : null;
+  return !job.finished && fraction !== null && fraction > 0 ? `${label} ${Math.round(fraction * 100)}%` : label;
+}
+
+function JobCell({ job }) {
+  if (!job) return <span style={{ color: '#777' }}>No scan asked yet</span>;
+  const when = job.finished ? job.finishedAt : job.startedAt || job.createdAt;
+  return (
+    <div>
+      <strong style={{ color: job.state === 'failed' ? '#a00' : job.finished ? '#333' : '#0a5' }}>{jobLabel(job)}</strong>
+      {when && <span style={{ color: '#666' }}> {formatDate(when)}</span>}
+      {job.requestedBy && <div style={{ fontSize: '12px', color: '#666' }}>asked by {job.requestedBy}</div>}
+      {!job.finished && job.progress && job.progress.message && <div style={{ fontSize: '12px', color: '#555', wordBreak: 'break-all' }}>{job.progress.message}</div>}
+      {job.error && <div style={{ fontSize: '12px', color: '#a00' }}>{job.error}</div>}
+      {job.stale && <div style={{ fontSize: '12px', color: '#856404' }}>last known state</div>}
+    </div>
+  );
+}
+
+function scanMessage(scan) {
+  if (!scan) return '';
+  if (scan.ok) return scan.alreadyRunning ? ' A scan of it is already running.' : ' A scan was asked for.';
+  return ` No scan could be started: ${scan.error}`;
+}
 
 const EMPTY_DRAFT = { path: '', role: 'scan', note: '' };
 const isDraft = v => v && typeof v === 'object' && typeof v.path === 'string' && (v.role === 'scan' || v.role === 'exclude');
@@ -10,6 +42,7 @@ function FoldersView({ coreApi, canManage }) {
   const { api, usePageState, useSortedRows } = coreApi;
   const { SortHeader } = coreApi.ui;
   const [folders, setFolders] = useState(null);
+  const [scanning, setScanning] = useState({ available: true });
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -18,10 +51,18 @@ function FoldersView({ coreApi, canManage }) {
 
   const load = useCallback(() => {
     api.get('/mx/rawdata/folders')
-      .then(res => { setFolders(res.data.folders); setError(''); })
+      .then(res => { setFolders(res.data.folders); setScanning(res.data.scanning || { available: false }); setError(''); })
       .catch(err => setError(errorText(err)));
   }, [api]);
   useEffect(load, [load]);
+
+  // While a scan is unfinished, look again every few seconds.
+  const anyUnfinished = (folders || []).some(f => f.job && !f.job.finished);
+  useEffect(() => {
+    if (!anyUnfinished) return undefined;
+    const timer = setInterval(load, POLL_MS);
+    return () => clearInterval(timer);
+  }, [anyUnfinished, load]);
 
   const all = folders || [];
   const columns = {
@@ -29,6 +70,7 @@ function FoldersView({ coreApi, canManage }) {
     role: r => (r.role === 'exclude' ? 'Excluded' : 'Scanned'),
     state: r => (r.role === 'exclude' ? '' : SCAN_STATE_LABELS[r.scan_state] || r.scan_state),
     lastScan: { value: r => r.scan_finished_at, type: 'date' },
+    job: r => jobLabel(r.job),
     added: { value: r => r.added_at, type: 'date' },
     addedBy: r => r.added_by_name,
     note: r => r.note
@@ -48,7 +90,7 @@ function FoldersView({ coreApi, canManage }) {
     setMessage('');
     api.post('/mx/rawdata/folders', draft)
       .then(res => {
-        setMessage(`${res.data.path} ${res.data.role === 'exclude' ? 'is now excluded' : 'was added'}${res.data.readded ? ' again; its earlier records are back' : ''}.`);
+        setMessage(`${res.data.path} ${res.data.role === 'exclude' ? 'is now excluded' : 'was added'}${res.data.readded ? ' again; its earlier records are back' : ''}.${scanMessage(res.data.scan)}`);
         resetDraft();
         load();
       })
@@ -62,8 +104,29 @@ function FoldersView({ coreApi, canManage }) {
     setError('');
     setMessage('');
     api.delete(`/mx/rawdata/folders/${folder.id}`)
-      .then(() => { setMessage(`${folder.path} was taken off the list.`); load(); })
+      .then(res => {
+        const stop = res.data.scanStopped ? ' Its running scan was stopped.' : res.data.scanStopError ? ` Its running scan could not be stopped: ${res.data.scanStopError}` : '';
+        setMessage(`${folder.path} was taken off the list.${stop}`);
+        load();
+      })
       .catch(err => setError(errorText(err)));
+  }
+
+  function rescan(folder) {
+    setError('');
+    setMessage('');
+    api.post(`/mx/rawdata/folders/${folder.id}/scan`)
+      .then(res => { setMessage(`${folder.path}:${scanMessage(res.data)}`); load(); })
+      .catch(err => { setError(`${folder.path}: ${errorText(err)}`); load(); });
+  }
+
+  function stopScan(folder) {
+    if (!window.confirm(`Stop the scan of ${folder.path}? What it has recorded so far is kept; the folder is marked incomplete.`)) return;
+    setError('');
+    setMessage('');
+    api.post(`/mx/rawdata/folders/${folder.id}/scan/cancel`)
+      .then(() => { setMessage(`The scan of ${folder.path} is being stopped.`); load(); })
+      .catch(err => { setError(`${folder.path}: ${errorText(err)}`); load(); });
   }
 
   if (folders === null && !error) return <div style={styles.loading}>Loading...</div>;
@@ -71,11 +134,14 @@ function FoldersView({ coreApi, canManage }) {
   return (
     <div>
       <p style={styles.hint}>
-        The scanner (guida-MX, through Nucleo) looks at the scanned folders and never at excluded places. It only reads; nothing is
-        written in the data folders. Expected layout: year (a folder or an archive), trip (such as dls), then the visit folder (such as lbNNNNN-NN).
+        The scanner (guida-MX, run by Nucleo) looks at the scanned folders and never at excluded places. It only reads; nothing is
+        written in the data folders. Adding a folder asks for a scan of it; Rescan asks again (one scan per folder at a time). Expected layout: year (a folder or an archive), trip (such as dls), then the visit folder (such as lbNNNNN-NN).
       </p>
       {error && <div style={styles.error}>{error}</div>}
       {message && <div style={styles.warn}>{message}</div>}
+      {!scanning.available && <div style={styles.warn}>Scans cannot be started from here: {scanning.error}</div>}
+      {scanning.available && scanning.error && <div style={styles.warn}>Scan states could not be read: {scanning.error}</div>}
+      {scanning.stale && <div style={styles.warn}>Nucleo cannot be reached: scan states are the last known ones.</div>}
 
       {canManage && (
         <form onSubmit={add} style={styles.toolbar} aria-label="Add a folder">
@@ -106,6 +172,7 @@ function FoldersView({ coreApi, canManage }) {
                 <SortHeader table={active} column="role" label="Kind" style={styles.th}>Kind</SortHeader>
                 <SortHeader table={active} column="state" label="Scan state" style={styles.th}>Scan state</SortHeader>
                 <SortHeader table={active} column="lastScan" label="Last scan" style={styles.th}>Last scan</SortHeader>
+                <SortHeader table={active} column="job" label="Scan job" style={styles.th}>Scan job</SortHeader>
                 <SortHeader table={active} column="added" label="Added" style={styles.th}>Added</SortHeader>
                 <SortHeader table={active} column="addedBy" label="Added by" style={styles.th}>Added by</SortHeader>
                 <SortHeader table={active} column="note" label="Note" style={styles.th}>Note</SortHeader>
@@ -122,11 +189,15 @@ function FoldersView({ coreApi, canManage }) {
                     {f.scan_error && <div style={{ color: '#a00', fontSize: '12px' }}>{f.scan_error}</div>}
                   </td>
                   <td style={styles.td}>{f.role === 'exclude' ? '' : formatDate(f.scan_finished_at)}</td>
+                  <td style={styles.td}>{f.role === 'exclude' ? '' : <JobCell job={f.job} />}</td>
                   <td style={styles.td}>{formatDate(f.added_at)}</td>
                   <td style={styles.td}>{f.added_by_name || ''}</td>
                   <td style={styles.td}>{f.note || ''}</td>
                   {canManage && (
-                    <td style={styles.td}>
+                    <td style={{ ...styles.td, whiteSpace: 'nowrap' }}>
+                      {f.role === 'scan' && (f.job && !f.job.finished
+                        ? <button type="button" style={{ ...styles.buttonPlain, marginRight: '6px' }} onClick={() => stopScan(f)}>Stop scan</button>
+                        : <button type="button" style={{ ...styles.button, marginRight: '6px' }} disabled={!scanning.available} onClick={() => rescan(f)}>Rescan</button>)}
                       <button type="button" style={styles.buttonDanger} onClick={() => remove(f)}>{f.role === 'exclude' ? 'Stop excluding' : 'Remove'}</button>
                     </td>
                   )}
