@@ -27,3 +27,10 @@ docs/                    # link to ../MFF-docs/docs, the shared documentation re
 ## Page state persistence
 
 Every page, tab and sub-tab keeps its state when the user leaves and comes back, or reloads, through `coreApi.usePageState` with keys starting with `mx.` (see "`usePageState`" in `docs/MFF-Core_module-core-api.md`).
+
+## Raw data tab
+
+Display only. guida-MX scans the folders on the tab's Folders list (through Nucleo, which writes the records into this module's database) and records directories, files, datasets (one per visit folder, such as `lbNNNNN-NN`) and image series. Year folders kept as archives (`2019.tar.gz`) are listed inside. The tab shows datasets, one folder at a time, and a file search. Managers add, remove and exclude folders in the tab; folders never come from configuration.
+
+- Pages: `rawdata` (see the tab) and `rawdata_manage` (also change the folder list), set in core's Access settings.
+- Tables: `mx_added_folders`, `mx_rd_dirs`, `mx_rd_files`, `mx_rd_datasets`, `mx_rd_series`, `mx_rd_state`. `backend/db/schema.sql` is the contract with the scanner: which columns each side writes, archives, and how gone records are kept.

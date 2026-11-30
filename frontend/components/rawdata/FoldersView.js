@@ -1,0 +1,175 @@
+// The folders the scanner works on: scanned folders and excluded places.
+// Managers add, remove and exclude here; the scanner reads this list.
+import React, { useCallback, useEffect, useState } from 'react';
+import { SCAN_STATE_LABELS, errorText, formatDate, styles } from './shared';
+
+const EMPTY_DRAFT = { path: '', role: 'scan', note: '' };
+const isDraft = v => v && typeof v === 'object' && typeof v.path === 'string' && (v.role === 'scan' || v.role === 'exclude');
+
+function FoldersView({ coreApi, canManage }) {
+  const { api, usePageState, useSortedRows } = coreApi;
+  const { SortHeader } = coreApi.ui;
+  const [folders, setFolders] = useState(null);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft, resetDraft] = usePageState('mx.rawdata.folders.draft', EMPTY_DRAFT, isDraft);
+  const [showRemoved, setShowRemoved] = usePageState('mx.rawdata.folders.showRemoved', false, v => typeof v === 'boolean');
+
+  const load = useCallback(() => {
+    api.get('/mx/rawdata/folders')
+      .then(res => { setFolders(res.data.folders); setError(''); })
+      .catch(err => setError(errorText(err)));
+  }, [api]);
+  useEffect(load, [load]);
+
+  const all = folders || [];
+  const columns = {
+    path: r => r.path,
+    role: r => (r.role === 'exclude' ? 'Excluded' : 'Scanned'),
+    state: r => (r.role === 'exclude' ? '' : SCAN_STATE_LABELS[r.scan_state] || r.scan_state),
+    lastScan: { value: r => r.scan_finished_at, type: 'date' },
+    added: { value: r => r.added_at, type: 'date' },
+    addedBy: r => r.added_by_name,
+    note: r => r.note
+  };
+  const active = useSortedRows(all.filter(r => r.enabled), columns, { rememberAs: 'mx.rawdata.folders.table' });
+  const removed = useSortedRows(all.filter(r => !r.enabled), {
+    path: r => r.path,
+    role: r => (r.role === 'exclude' ? 'Excluded' : 'Scanned'),
+    removed: { value: r => r.removed_at, type: 'date' },
+    removedBy: r => r.removed_by_name
+  }, { rememberAs: 'mx.rawdata.folders.removedTable' });
+
+  function add(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setMessage('');
+    api.post('/mx/rawdata/folders', draft)
+      .then(res => {
+        setMessage(`${res.data.path} ${res.data.role === 'exclude' ? 'is now excluded' : 'was added'}${res.data.readded ? ' again; its earlier records are back' : ''}.`);
+        resetDraft();
+        load();
+      })
+      .catch(err => setError(errorText(err)))
+      .finally(() => setBusy(false));
+  }
+
+  function remove(folder) {
+    const what = folder.role === 'exclude' ? `Stop excluding ${folder.path}?` : `Take ${folder.path} off the list? The scanner stops looking at it. Its records are kept and come back if it is added again.`;
+    if (!window.confirm(what)) return;
+    setError('');
+    setMessage('');
+    api.delete(`/mx/rawdata/folders/${folder.id}`)
+      .then(() => { setMessage(`${folder.path} was taken off the list.`); load(); })
+      .catch(err => setError(errorText(err)));
+  }
+
+  if (folders === null && !error) return <div style={styles.loading}>Loading...</div>;
+
+  return (
+    <div>
+      <p style={styles.hint}>
+        The scanner (guida-MX, through Nucleo) looks at the scanned folders and never at excluded places. It only reads; nothing is
+        written in the data folders. Expected layout: year (a folder or an archive), trip (such as dls), then the visit folder (such as lbNNNNN-NN).
+      </p>
+      {error && <div style={styles.error}>{error}</div>}
+      {message && <div style={styles.warn}>{message}</div>}
+
+      {canManage && (
+        <form onSubmit={add} style={styles.toolbar} aria-label="Add a folder">
+          <input
+            style={{ ...styles.input, minWidth: '320px', flex: '1 1 320px' }}
+            placeholder="/path/to/mx/data"
+            aria-label="Folder path"
+            value={draft.path}
+            onChange={e => setDraft({ ...draft, path: e.target.value })}
+          />
+          <select style={styles.input} aria-label="Scan or exclude" value={draft.role} onChange={e => setDraft({ ...draft, role: e.target.value })}>
+            <option value="scan">Scan this folder</option>
+            <option value="exclude">Exclude this place</option>
+          </select>
+          <input style={styles.input} placeholder="Note (optional)" aria-label="Note" value={draft.note} onChange={e => setDraft({ ...draft, note: e.target.value })} />
+          <button type="submit" style={styles.button} disabled={busy || !draft.path.trim()}>{busy ? 'Adding...' : draft.role === 'exclude' ? 'Exclude' : 'Add folder'}</button>
+        </form>
+      )}
+
+      {active.rows.length === 0 ? (
+        <p style={styles.hint}>No folders yet.{canManage ? ' Add the folder that holds the MX data above.' : ''}</p>
+      ) : (
+        <div style={styles.wrapper}>
+          <table style={styles.table}>
+            <thead style={styles.thead}>
+              <tr>
+                <SortHeader table={active} column="path" label="Path" style={styles.th}>Path</SortHeader>
+                <SortHeader table={active} column="role" label="Kind" style={styles.th}>Kind</SortHeader>
+                <SortHeader table={active} column="state" label="Scan state" style={styles.th}>Scan state</SortHeader>
+                <SortHeader table={active} column="lastScan" label="Last scan" style={styles.th}>Last scan</SortHeader>
+                <SortHeader table={active} column="added" label="Added" style={styles.th}>Added</SortHeader>
+                <SortHeader table={active} column="addedBy" label="Added by" style={styles.th}>Added by</SortHeader>
+                <SortHeader table={active} column="note" label="Note" style={styles.th}>Note</SortHeader>
+                {canManage && <th style={styles.th}>Actions</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {active.rows.map(f => (
+                <tr key={f.id}>
+                  <td style={{ ...styles.td, wordBreak: 'break-all' }}>{f.path}</td>
+                  <td style={styles.td}>{f.role === 'exclude' ? 'Excluded' : 'Scanned'}</td>
+                  <td style={styles.td}>
+                    {f.role === 'exclude' ? '' : SCAN_STATE_LABELS[f.scan_state] || f.scan_state}
+                    {f.scan_error && <div style={{ color: '#a00', fontSize: '12px' }}>{f.scan_error}</div>}
+                  </td>
+                  <td style={styles.td}>{f.role === 'exclude' ? '' : formatDate(f.scan_finished_at)}</td>
+                  <td style={styles.td}>{formatDate(f.added_at)}</td>
+                  <td style={styles.td}>{f.added_by_name || ''}</td>
+                  <td style={styles.td}>{f.note || ''}</td>
+                  {canManage && (
+                    <td style={styles.td}>
+                      <button type="button" style={styles.buttonDanger} onClick={() => remove(f)}>{f.role === 'exclude' ? 'Stop excluding' : 'Remove'}</button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {removed.rows.length > 0 && (
+        <div>
+          <button type="button" style={styles.link} onClick={() => setShowRemoved(!showRemoved)} aria-expanded={showRemoved}>
+            {showRemoved ? '▾' : '▸'} Removed from the list ({removed.rows.length})
+          </button>
+          {showRemoved && (
+            <div style={{ ...styles.wrapper, marginTop: '8px' }}>
+              <table style={styles.table}>
+                <thead style={styles.thead}>
+                  <tr>
+                    <SortHeader table={removed} column="path" label="Path" style={styles.th}>Path</SortHeader>
+                    <SortHeader table={removed} column="role" label="Kind" style={styles.th}>Kind</SortHeader>
+                    <SortHeader table={removed} column="removed" label="Removed" style={styles.th}>Removed</SortHeader>
+                    <SortHeader table={removed} column="removedBy" label="Removed by" style={styles.th}>Removed by</SortHeader>
+                  </tr>
+                </thead>
+                <tbody>
+                  {removed.rows.map(f => (
+                    <tr key={f.id}>
+                      <td style={{ ...styles.td, wordBreak: 'break-all' }}>{f.path}</td>
+                      <td style={styles.td}>{f.role === 'exclude' ? 'Excluded' : 'Scanned'}</td>
+                      <td style={styles.td}>{formatDate(f.removed_at)}</td>
+                      <td style={styles.td}>{f.removed_by_name || ''}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default FoldersView;

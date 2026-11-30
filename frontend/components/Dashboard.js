@@ -16,6 +16,7 @@ import React, { useEffect, useState } from 'react';
 import manifest from '../../module.manifest.json';
 import OverviewTab from './OverviewTab';
 import PageAccessTab from './PageAccessTab';
+import RawDataTab from './rawdata/RawDataTab';
 
 // 'page-access' is deliberately not in here - it's staff-only by the same
 // canManageUsers check that gates editing it in PageAccessTab.js, not
@@ -28,7 +29,7 @@ const TABS = [
 // usePageState as its `validate` list, so a saved value that is no longer a
 // real tab (a tab removed from this module later) silently becomes the
 // default instead of an error.
-const ALL_TAB_KEYS = [...TABS.map(t => t.key), 'page-access'];
+const ALL_TAB_KEYS = [...TABS.map(t => t.key), 'rawdata', 'page-access'];
 
 const tabBarStyle = {
   display: 'flex',
@@ -74,17 +75,26 @@ function Dashboard({ coreApi }) {
   // visible one without an error.
   const [activeTab, setActiveTab] = usePageState(`${manifest.id}.dashboard.tab`, 'overview', ALL_TAB_KEYS);
 
+  // The Raw data tab is gated by core's page access (manifest pages rawdata /
+  // rawdata_manage), not by the role table above: the backend answers 403
+  // when this user may not see it. false = hidden, else { canManage }.
+  const [rawdata, setRawdata] = useState(null);
+
   useEffect(() => {
     api.get('/mx/page-access')
       .then(res => setAccess(res.data.access))
       .catch(() => setAccess({}));
+    api.get('/mx/rawdata/me')
+      .then(res => setRawdata({ canManage: Boolean(res.data.canManage) }))
+      .catch(() => setRawdata(false));
   }, [api]);
 
-  if (access === null) return <div style={loadingStyle}>Loading...</div>;
+  if (access === null || rawdata === null) return <div style={loadingStyle}>Loading...</div>;
 
   const visibleTabs = TABS.filter(
     tab => canManageUsers || (access[tab.key] || []).some(role => userRoles.includes(role))
   );
+  if (rawdata) visibleTabs.push({ key: 'rawdata', label: 'Raw data', component: RawDataTab });
   if (canManageUsers) visibleTabs.push({ key: 'page-access', label: 'Page Access', component: PageAccessTab });
 
   const currentTab = visibleTabs.find(t => t.key === activeTab) || visibleTabs[0];
@@ -105,7 +115,7 @@ function Dashboard({ coreApi }) {
         ))}
       </div>
       <div style={contentPanelStyle}>
-        <ActiveComponent coreApi={coreApi} />
+        <ActiveComponent coreApi={coreApi} canManage={Boolean(rawdata && rawdata.canManage)} />
       </div>
     </div>
   );
