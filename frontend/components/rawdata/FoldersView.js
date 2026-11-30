@@ -165,7 +165,8 @@ function FoldersView({ coreApi, canManage, folderPicker }) {
     <div>
       <p style={styles.hint}>
         The scanner (guida-MX, run by Nucleo) looks at the scanned folders and never at excluded places. It only reads; nothing is
-        written in the data folders. Adding a folder asks for a scan of it; Rescan asks again (one scan per folder at a time). Expected layout: year (a folder or an archive), trip (such as dls), then the visit folder (such as lbNNNNN-NN).
+        written in the data folders. Adding a folder asks for a scan of it; Rescan asks again (one scan per folder at a time). A scan runs under the Unix
+        account of the person who asks for it, so that account must be able to read the folder. Expected layout: year (a folder or an archive), trip (such as dls), then the visit folder (such as lbNNNNN-NN).
       </p>
       {error && <div style={styles.error}>{error}</div>}
       {message && <div style={styles.warn}>{message}</div>}
