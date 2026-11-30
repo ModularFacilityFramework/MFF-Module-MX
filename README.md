@@ -42,5 +42,6 @@ A person asks for one or more crystallization plates for one of their MFF projec
 
 - Pages: `registerplate` (ask, see the requests of projects one can read, cancel one's own while "Requested") and `registerplate_staff` (all requests, accept, decline, barcodes, staff note).
 - Tables: `mx_plate_requests`, `mx_plate_request_plates`, `mx_plate_request_events` (history).
-- Plate formats and screens come from CrystalEye's lists (`/external/containers`, `/external/screens`); while a list is empty or cannot be read, the value is typed. CrystalEye's lists are empty until its desktop tool copies them from RockMaker.
+- Plate formats and screens come from CrystalEye's lists (`/external/containers`, `/external/screens`), which CrystalEye reads live from RockMaker through Nucleo; MX waits up to 35 s for them. Screen names repeat, so each screen is shown with its folder. While a list is empty or cannot be read, the value is typed and the reason shown.
+- Before saving a barcode, MX asks CrystalEye how RockMaker spells it (`/external/barcode-check`): RockMaker ignores upper and lower case but CrystalEye's links do not, so the barcode is saved and linked as RockMaker has it. A barcode RockMaker does not have yet, or a check that cannot be made, is saved as typed with a note; several RockMaker plates differing only by case must be typed exactly.
 - MX's manifest requires `crystaleye` (its plate-link routes accept only delegated calls from MX), so CrystalEye, and with it Science, must be installed for MX.

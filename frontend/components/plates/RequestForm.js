@@ -40,7 +40,7 @@ function RequestForm({ coreApi, projectId, onCreated }) {
     api.post('/mx/plates/requests', {
       projectId,
       format: format ? { id: format.id === undefined ? null : format.id, name: format.name } : null,
-      screen: screen ? { id: screen.id === undefined ? null : screen.id, name: screen.name, other: Boolean(screen.other) } : null,
+      screen: screen ? { id: screen.id === undefined ? null : screen.id, name: screen.name, folder: screen.folder || null, other: Boolean(screen.other) } : null,
       plates: draft.plates,
       notes: draft.notes
     })
@@ -72,7 +72,7 @@ function RequestForm({ coreApi, projectId, onCreated }) {
         <label style={{ fontSize: '13px' }}>Screen<br />
           <select style={styles.input} aria-label="Screen" value={screenId} onChange={e => set({ screenId: e.target.value })}>
             {screens.length > 0 && <option value="">Choose...</option>}
-            {screens.map(s => <option key={s.id} value={String(s.id)}>{s.name}</option>)}
+            {screens.map(s => <option key={s.id} value={String(s.id)}>{s.folder ? `${s.name} (${s.folder})` : s.name}</option>)}
             <option value={OTHER}>Other / optimisation (type it)</option>
           </select>
           {screenId === OTHER && (

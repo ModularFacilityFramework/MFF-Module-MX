@@ -14,6 +14,11 @@ export function platesText(r) {
   return r.state === 'accepted' || r.state === 'set_up' ? `${r.plates_set_up} of ${r.plates_requested} set up` : String(r.plates_requested);
 }
 
+// A screen's name with its CrystalEye folder (screen names repeat).
+export function screenLabel(r) {
+  return r.screen_folder ? `${r.screen_name} (${r.screen_folder})` : r.screen_name;
+}
+
 function RequestsTable({ coreApi, requests, rememberAs, showProject, onOpen }) {
   const { useSortedRows } = coreApi;
   const { SortHeader } = coreApi.ui;
@@ -22,7 +27,7 @@ function RequestsTable({ coreApi, requests, rememberAs, showProject, onOpen }) {
     asked: { value: r => r.requested_at, type: 'date' },
     by: r => r.requested_by_name,
     format: r => r.format_name,
-    screen: r => r.screen_name,
+    screen: r => screenLabel(r),
     plates: { value: r => r.plates_requested, type: 'number' },
     barcodes: r => r.plates.map(p => p.barcode).join(', '),
     state: r => STATE_LABELS[r.state] || r.state,
@@ -57,7 +62,7 @@ function RequestsTable({ coreApi, requests, rememberAs, showProject, onOpen }) {
               <td style={styles.td}>{formatDate(r.requested_at)}</td>
               <td style={styles.td}>{r.requested_by_name || ''}</td>
               <td style={styles.td}>{r.format_name}</td>
-              <td style={styles.td}>{r.screen_name}{r.screen_other ? ' (other)' : ''}</td>
+              <td style={styles.td}>{screenLabel(r)}{r.screen_other ? ' (other)' : ''}</td>
               <td style={styles.td}>{platesText(r)}</td>
               <td style={{ ...styles.td, wordBreak: 'break-all' }}>{r.plates.map(p => p.barcode).join(', ')}</td>
               <td style={styles.td}>{STATE_LABELS[r.state] || r.state}</td>

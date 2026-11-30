@@ -38,7 +38,7 @@ function StaffRequests({ coreApi, onOpen }) {
       .catch(err => setError(errorText(err)));
   }, [api, filters.state]);
   const q = filters.q.trim().toLowerCase();
-  const shown = useMemo(() => (requests || []).filter(r => !q || [r.id, r.project_number, r.project_title, r.requested_by_name, r.format_name, r.screen_name,
+  const shown = useMemo(() => (requests || []).filter(r => !q || [r.id, r.project_number, r.project_title, r.requested_by_name, r.format_name, r.screen_name, r.screen_folder,
     ...r.plates.map(p => p.barcode)].some(v => v !== null && v !== undefined && String(v).toLowerCase().includes(q))), [requests, q]);
   return (
     <div>

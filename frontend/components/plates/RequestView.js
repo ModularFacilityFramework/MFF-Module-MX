@@ -3,7 +3,7 @@
 // use, the staff note, and its history.
 import React, { useCallback, useEffect, useState } from 'react';
 import { errorText, formatDate, styles } from '../rawdata/shared';
-import { STATE_LABELS, platesText } from './RequestsTable';
+import { STATE_LABELS, platesText, screenLabel } from './RequestsTable';
 
 const ACTION_LABELS = {
   requested: 'Asked for', accepted: 'Accepted', declined: 'Declined', cancelled: 'Cancelled', barcode: 'Barcode given',
@@ -22,7 +22,15 @@ function PlateRow({ coreApi, request, plateNo, plate, isStaff, onChanged, setErr
     setBusy(true);
     setError('');
     api.put(`/mx/plates/requests/${request.id}/plates/${plateNo}`, { barcode: value })
-      .then(res => { resetValue(); onChanged(res.data.linked ? '' : `Plate ${plateNo}: barcode saved, but not linked in CrystalEye: ${res.data.linkError}`); })
+      .then(res => {
+        resetValue();
+        const d = res.data || {};
+        const notes = [];
+        if (d.barcode && d.barcode !== value.trim()) notes.push(`saved as ${d.barcode}, as RockMaker spells it`);
+        if (d.checkNote) notes.push(d.checkNote);
+        if (!d.linked) notes.push(`not linked in CrystalEye: ${d.linkError}`);
+        onChanged(notes.length ? `Plate ${plateNo}: ${notes.join('; ')}` : '');
+      })
       .catch(err => setError(`Plate ${plateNo}: ${errorText(err)}`))
       .finally(() => setBusy(false));
   }
@@ -127,7 +135,7 @@ function RequestView({ coreApi, requestId, onBack, onMissing }) {
         <span>Project</span><span>{`${r.project_number || ''} ${r.project_title || ''}`.trim() || r.project_id}</span>
         <span>Asked by</span><span>{r.requested_by_name || ''}, {formatDate(r.requested_at)}</span>
         <span>Plate format</span><span>{r.format_name}</span>
-        <span>Screen</span><span>{r.screen_name}{r.screen_other ? ' (other / optimisation)' : ''}</span>
+        <span>Screen</span><span>{screenLabel(r)}{r.screen_other ? ' (other / optimisation)' : ''}</span>
         <span>Plates</span><span>{platesText(r)}</span>
         {r.notes && <><span>Notes</span><span style={{ whiteSpace: 'pre-wrap' }}>{r.notes}</span></>}
         {r.decided_by_name && <><span>{STATE_LABELS[r.state]} by</span><span>{r.decided_by_name}, {formatDate(r.decided_at)}</span></>}

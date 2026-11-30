@@ -191,6 +191,7 @@ CREATE TABLE IF NOT EXISTS mx_plate_requests (
   format_name VARCHAR(255) NOT NULL,
   screen_id VARCHAR(64) NULL,                  -- CrystalEye's screen id, when chosen from its list
   screen_name VARCHAR(255) NOT NULL,           -- the screen's name, or the typed "other / optimisation" text
+  screen_folder VARCHAR(255) NULL,             -- the screen's folder in CrystalEye's list (screen names repeat)
   screen_other TINYINT(1) NOT NULL DEFAULT 0,
   plates_requested SMALLINT UNSIGNED NOT NULL DEFAULT 1,
   notes TEXT NULL,

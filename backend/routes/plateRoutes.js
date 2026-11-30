@@ -33,7 +33,7 @@ function text(value, max) {
 }
 
 const REQUEST_COLUMNS = `r.id, r.project_id, r.project_number, r.project_title, r.requested_by, ${utc('r.requested_at')} AS requested_at,
-  r.format_id, r.format_name, r.screen_id, r.screen_name, r.screen_other, r.plates_requested, r.notes, r.state, r.staff_note,
+  r.format_id, r.format_name, r.screen_id, r.screen_name, r.screen_folder, r.screen_other, r.plates_requested, r.notes, r.state, r.staff_note,
   r.decided_by, ${utc('r.decided_at')} AS decided_at, r.decline_reason, ${utc('r.updated_at')} AS updated_at`;
 
 module.exports = function buildRouter(coreApi) {
@@ -205,6 +205,8 @@ module.exports = function buildRouter(coreApi) {
     const screenOther = Boolean(body.screen && body.screen.other);
     const screenName = text(body.screen && body.screen.name, 255);
     const screenId = screenOther ? null : text(body.screen && body.screen.id !== undefined && body.screen.id !== null ? String(body.screen.id) : null, 64);
+    const screenFolder = screenOther ? null : text(body.screen && body.screen.folder, 255);
+    const screenLabel = screenFolder ? `${screenName} (${screenFolder})` : screenName;
     const plates = toInt(body.plates, 0);
     const notes = text(body.notes, MAX_TEXT);
     if (!projectId) return res.status(400).json({ error: 'Choose a project.' });
@@ -219,16 +221,16 @@ module.exports = function buildRouter(coreApi) {
 
     const result = await conn.query(
       `INSERT INTO mx_plate_requests (project_id, project_number, project_title, requested_by, requested_at, format_id, format_name,
-         screen_id, screen_name, screen_other, plates_requested, notes, state, updated_at)
-       VALUES (?, ?, ?, ?, UTC_TIMESTAMP(), ?, ?, ?, ?, ?, ?, ?, 'requested', UTC_TIMESTAMP())`,
+         screen_id, screen_name, screen_folder, screen_other, plates_requested, notes, state, updated_at)
+       VALUES (?, ?, ?, ?, UTC_TIMESTAMP(), ?, ?, ?, ?, ?, ?, ?, ?, 'requested', UTC_TIMESTAMP())`,
       [projectId, project.number !== undefined && project.number !== null ? String(project.number) : null, project.title || null,
-        req.user.id, formatId, formatName, screenId, screenName, screenOther ? 1 : 0, plates, notes]
+        req.user.id, formatId, formatName, screenId, screenName, screenFolder, screenOther ? 1 : 0, plates, notes]
     );
     const id = Number(result.insertId);
-    await event(conn, id, req.user.id, 'requested', `${plates} × ${formatName}, ${screenName}`);
+    await event(conn, id, req.user.id, 'requested', `${plates} × ${formatName}, ${screenLabel}`);
     await notify(await staffIds(), {
       title: 'New plate request',
-      message: `${plates} plate(s) (${formatName}, ${screenName}) asked for in project ${project.number || projectId} ${project.title || ''}.`.trim(),
+      message: `${plates} plate(s) (${formatName}, ${screenLabel}) asked for in project ${project.number || projectId} ${project.title || ''}.`.trim(),
       link: '/mx'
     });
     return res.status(201).json({ id });
@@ -305,8 +307,22 @@ module.exports = function buildRouter(coreApi) {
     if (!['accepted', 'set_up'].includes(r.state)) return res.status(409).json({ error: 'Accept the request before giving plates their barcodes.' });
     const plateNo = toInt(req.params.no, 0);
     if (plateNo < 1 || plateNo > r.plates_requested) return res.status(400).json({ error: `Plate numbers go from 1 to ${r.plates_requested}.` });
-    const barcode = typeof (req.body && req.body.barcode) === 'string' ? req.body.barcode.trim() : '';
-    if (!BARCODE_RE.test(barcode)) return res.status(400).json({ error: 'A barcode is 1 to 64 letters, digits, dots, dashes or underscores.' });
+    const typed = typeof (req.body && req.body.barcode) === 'string' ? req.body.barcode.trim() : '';
+    if (!BARCODE_RE.test(typed)) return res.status(400).json({ error: 'A barcode is 1 to 64 letters, digits, dots, dashes or underscores.' });
+
+    // RockMaker ignores case but CrystalEye's links do not: use the barcode as
+    // RockMaker spells it. A plate not (yet) in RockMaker, or a check that
+    // cannot be made, keeps the typed barcode, with a note.
+    const check = await crystaleye.barcodeCheck(req, typed);
+    let barcode = typed;
+    let checkNote = null;
+    if (!check.ok) checkNote = `RockMaker could not be asked about this barcode (${check.error}), so it is saved as typed.`;
+    else if (!check.exists) checkNote = 'RockMaker has no plate with this barcode yet.';
+    else if (!check.barcodes.includes(typed)) {
+      const same = check.barcodes.filter(b => b.toLowerCase() === typed.toLowerCase());
+      if (same.length > 1) return res.status(409).json({ error: `RockMaker has plates ${same.join(', ')}, which differ only by upper or lower case: type the exact one.` });
+      if (same.length === 1) barcode = same[0];
+    }
 
     const [taken] = await conn.query('SELECT request_id, plate_no FROM mx_plate_request_plates WHERE barcode = ?', [barcode]);
     if (taken && !(Number(taken.request_id) === r.id && Number(taken.plate_no) === plateNo)) {
@@ -342,7 +358,7 @@ module.exports = function buildRouter(coreApi) {
     } else {
       await conn.query('UPDATE mx_plate_requests SET updated_at = UTC_TIMESTAMP() WHERE id = ?', [r.id]);
     }
-    return res.json({ ok: true, linked: link.ok, linkError: link.ok ? null : link.error, setUp });
+    return res.json({ ok: true, barcode, linked: link.ok, linkError: link.ok ? null : link.error, setUp, checkNote });
   }));
 
   // Try the CrystalEye link again for a plate whose link failed.
