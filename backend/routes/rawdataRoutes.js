@@ -50,6 +50,48 @@ function escapeLike(text) {
   return text.replace(/[\\%_]/g, ch => '\\' + ch);
 }
 
+// Gone folders the scanner has not finished marking. When a folder is removed
+// from disk the scanner marks that folder at once, but what lies below it only
+// after a complete scan of its added folder (it cannot read mx_rd_* rows).
+// Until then a row counts as gone when such a folder is at or above it. These
+// are the gone folders that still have a folder below them not marked gone;
+// only added folders whose last scan was not complete can have any.
+// g = { path, member_path }. Plain folder: member_path ''. Inside an archive:
+// path is the archive's path, member_path '/' (its root) or '/...'.
+function isAtOrBelow(g, path, memberPath) {
+  const mp = memberPath || '';
+  if (g.member_path === '') return path === g.path || path.startsWith(g.path + '/');
+  if (path !== g.path) return false;
+  if (g.member_path === '/') return mp !== '';
+  return mp === g.member_path || mp.startsWith(g.member_path + '/');
+}
+
+// When the open gone folder above (path, memberPath) went, or null.
+function goneAbove(open, path, memberPath) {
+  const g = open.find(o => isAtOrBelow(o, path, memberPath));
+  return g ? g.gone_at : null;
+}
+
+// SQL true when the folder row `alias` is at or below one of the open gone folders.
+function atOrBelowSql(open, alias) {
+  const parts = [];
+  const params = [];
+  for (const g of open) {
+    if (g.member_path === '') {
+      parts.push(`(${alias}.path = ? OR ${alias}.path LIKE ?)`);
+      params.push(g.path, `${escapeLike(g.path)}/%`);
+    } else if (g.member_path === '/') {
+      parts.push(`(${alias}.path = ? AND ${alias}.member_path <> '')`);
+      params.push(g.path);
+    } else {
+      parts.push(`(${alias}.path = ? AND (${alias}.member_path = ? OR ${alias}.member_path LIKE ?))`);
+      params.push(g.path, g.member_path, `${escapeLike(g.member_path)}/%`);
+    }
+  }
+  return { sql: parts.length ? `(${parts.join(' OR ')})` : 'FALSE', params };
+}
+const OPEN_GONE_LIMIT = 500;
+
 const SCAN_APP = 'guidamx';
 const SCAN_TASK = 'rawscan';
 const scanKey = id => `mx:folder:${id}`;
@@ -117,6 +159,19 @@ module.exports = function buildRouter(coreApi) {
       return res.status(403).json({ error: 'Folders can only be changed by a person in the MX Raw data tab.' });
     }
     return next();
+  }
+
+  // See isAtOrBelow above. Uses the folder_id and parent_id indexes.
+  function openGoneDirs(conn) {
+    return conn.query(
+      `SET STATEMENT max_statement_time = ${QUERY_SECONDS} FOR
+       SELECT g.path, g.member_path, ${utc('g.gone_at')} AS gone_at
+         FROM mx_added_folders a JOIN mx_rd_dirs g ON g.folder_id = a.id
+        WHERE a.scan_state <> 'ok' AND g.gone_at IS NOT NULL
+          AND EXISTS (SELECT 1 FROM mx_rd_dirs c WHERE c.parent_id = g.id AND c.gone_at IS NULL)
+        ORDER BY g.gone_at, g.id
+        LIMIT ${OPEN_GONE_LIMIT}`
+    );
   }
 
   async function withConn(res, what, fn) {
@@ -389,10 +444,19 @@ module.exports = function buildRouter(coreApi) {
   const DATASET_COLUMNS = `ds.id, ds.folder_id, ds.dir_id, ds.year, ds.trip, ds.visit, ds.bag, ds.experiment, ds.in_archive,
     ds.n_files, ds.total_bytes, ds.n_series, ds.n_images, ds.formats,
     ${utc('ds.first_mtime')} AS first_mtime, ${utc('ds.last_mtime')} AS last_mtime,
-    ds.scan_state, ds.scan_error, ${utc('ds.last_scan_at')} AS last_scan_at, ${utc('ds.gone_at')} AS gone_at,
+    ds.scan_state, ds.scan_error, ${utc('ds.last_scan_at')} AS last_scan_at, ${utc('COALESCE(ds.gone_at, dd.gone_at)')} AS gone_at,
     f.path AS folder_path, f.enabled AS folder_enabled, dd.path AS dir_path, dd.member_path AS dir_member_path`;
 
+  // A dataset has gone when it, its folder or an open gone folder above it has.
+  const datasetOut = (r, open) => ({
+    ...r,
+    gone_at: r.gone_at || goneAbove(open, r.dir_path, r.dir_member_path),
+    in_archive: Boolean(r.in_archive),
+    folder_enabled: Boolean(r.folder_enabled)
+  });
+
   router.get('/rawdata/datasets', read, (req, res) => withConn(res, 'list datasets', async conn => {
+    const open = await openGoneDirs(conn);
     const rows = await conn.query(
       `SET STATEMENT max_statement_time = ${QUERY_SECONDS} FOR
        SELECT ${DATASET_COLUMNS}
@@ -401,7 +465,7 @@ module.exports = function buildRouter(coreApi) {
         LIMIT ${DATASETS_LIMIT + 1}`
     );
     const truncated = rows.length > DATASETS_LIMIT;
-    const datasets = rows.slice(0, DATASETS_LIMIT).map(r => ({ ...r, in_archive: Boolean(r.in_archive), folder_enabled: Boolean(r.folder_enabled) }));
+    const datasets = rows.slice(0, DATASETS_LIMIT).map(r => datasetOut(r, open));
     res.json({ datasets, truncated, limit: DATASETS_LIMIT });
   }));
 
@@ -412,6 +476,7 @@ module.exports = function buildRouter(coreApi) {
       [id]
     );
     if (!dataset) return res.status(404).json({ error: 'No such dataset.' });
+    const open = await openGoneDirs(conn);
     const series = await conn.query(
       `SELECT s.id, s.dir_id, s.prefix, s.run, s.format, s.first_image, s.last_image, s.image_count, s.total_bytes,
               ${utc('s.first_mtime')} AS first_mtime, ${utc('s.last_mtime')} AS last_mtime,
@@ -420,7 +485,10 @@ module.exports = function buildRouter(coreApi) {
         WHERE s.dataset_id = ?`,
       [id]
     );
-    return res.json({ dataset: { ...dataset, in_archive: Boolean(dataset.in_archive), folder_enabled: Boolean(dataset.folder_enabled) }, series });
+    return res.json({
+      dataset: datasetOut(dataset, open),
+      series: series.map(s => ({ ...s, gone_at: s.gone_at || goneAbove(open, s.path, s.member_path) }))
+    });
   }));
 
   // ---- One folder at a time --------------------------------------------------
@@ -436,6 +504,8 @@ module.exports = function buildRouter(coreApi) {
     const id = toInt(req.params.id, 0);
     const [dir] = await conn.query(`SELECT ${DIR_COLUMNS} FROM mx_rd_dirs d WHERE d.id = ?`, [id]);
     if (!dir) return res.status(404).json({ error: 'No such folder.' });
+    const open = await openGoneDirs(conn);
+    const withGone = d => ({ ...d, gone_at: d.gone_at || goneAbove(open, d.path, d.member_path) });
 
     // Path back to the added folder (depth is small; stop on a loop or after 64 steps).
     const crumbs = [];
@@ -479,10 +549,11 @@ module.exports = function buildRouter(coreApi) {
         params
       );
     }
+    // Files inside a gone folder: the tab shows them gone from dir and crumbs.
     return res.json({
-      dir,
-      crumbs,
-      subdirs,
+      dir: withGone(dir),
+      crumbs: crumbs.map(withGone),
+      subdirs: subdirs.map(withGone),
       files: files.map(f => ({ ...f, is_archive: Boolean(f.is_archive) })),
       fileTotal,
       matched,
@@ -506,8 +577,16 @@ module.exports = function buildRouter(coreApi) {
     if (kind) { where.push('f.kind = ?'); params.push(kind); }
     if (year) { where.push('ds.year = ?'); params.push(year); }
     // The scanner marks a gone folder, not every file below it: a file counts as gone when it,
-    // its folder or its dataset has gone.
-    if (req.query.includeGone !== '1') where.push('f.gone_at IS NULL AND d.gone_at IS NULL AND ds.gone_at IS NULL');
+    // its folder, its dataset or an open gone folder above it has gone.
+    const open = await openGoneDirs(conn);
+    if (req.query.includeGone !== '1') {
+      where.push('f.gone_at IS NULL AND d.gone_at IS NULL AND ds.gone_at IS NULL');
+      if (open.length) {
+        const below = atOrBelowSql(open, 'd');
+        where.push(`NOT ${below.sql}`);
+        params.push(...below.params);
+      }
+    }
     const from = `FROM mx_rd_files f JOIN mx_rd_dirs d ON d.id = f.dir_id LEFT JOIN mx_rd_datasets ds ON ds.id = f.dataset_id
                   WHERE ${where.join(' AND ')}`;
 
@@ -529,7 +608,9 @@ module.exports = function buildRouter(coreApi) {
       params
     );
     return res.json({
-      files: rows.map(({ any_gone_at: goneAt, ...f }) => ({ ...f, gone_at: goneAt, is_archive: Boolean(f.is_archive) })),
+      files: rows.map(({ any_gone_at: goneAt, ...f }) => ({
+        ...f, gone_at: goneAt || goneAbove(open, f.path, f.member_path), is_archive: Boolean(f.is_archive)
+      })),
       count: Math.min(count, SEARCH_COUNT_CAP),
       capped: count > SEARCH_COUNT_CAP,
       page,
@@ -550,3 +631,5 @@ module.exports = function buildRouter(coreApi) {
 
 module.exports.normalizePath = normalizePath;
 module.exports.FOLDER_ROOT = FOLDER_ROOT;
+module.exports.isAtOrBelow = isAtOrBelow;
+module.exports.atOrBelowSql = atOrBelowSql;
