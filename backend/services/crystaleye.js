@@ -105,6 +105,8 @@ module.exports = function crystaleye(coreApi) {
 
     // Remove the link this request made for a barcode. -> { ok, error }
     async unlink(req, { requestId, barcode }) {
+      // The barcode goes into the URL path: never a "." or ".." segment.
+      if (typeof barcode !== 'string' || !/^(?=.*[A-Za-z0-9])[A-Za-z0-9._-]{1,64}$/.test(barcode)) return { ok: false, error: 'Not a valid barcode.' };
       const r = await call(req, 'DELETE', `/external/plate-links/${encodeURIComponent(barcode)}`, { params: { requestId: String(requestId) } });
       if (r.ok || r.status === 404) return { ok: true };
       return { ok: false, error: failure(r, 'CrystalEye did not answer.') };

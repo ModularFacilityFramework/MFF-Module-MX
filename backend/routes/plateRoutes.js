@@ -15,7 +15,10 @@ const buildCrystaleye = require('../services/crystaleye');
 
 const MAX_PLATES = 24;
 const MAX_TEXT = 4000;
-const BARCODE_RE = /^[A-Za-z0-9._-]{1,64}$/;
+// Letters, digits, dots, dashes, underscores, with at least one letter or
+// digit: a barcode goes into CrystalEye's URL path when a link is removed, so
+// "." or ".." must never be one.
+const BARCODE_RE = /^(?=.*[A-Za-z0-9])[A-Za-z0-9._-]{1,64}$/;
 const STATES = ['requested', 'accepted', 'set_up', 'declined', 'cancelled'];
 const OPEN_STATES = ['requested', 'accepted'];
 
@@ -308,7 +311,7 @@ module.exports = function buildRouter(coreApi) {
     const plateNo = toInt(req.params.no, 0);
     if (plateNo < 1 || plateNo > r.plates_requested) return res.status(400).json({ error: `Plate numbers go from 1 to ${r.plates_requested}.` });
     const typed = typeof (req.body && req.body.barcode) === 'string' ? req.body.barcode.trim() : '';
-    if (!BARCODE_RE.test(typed)) return res.status(400).json({ error: 'A barcode is 1 to 64 letters, digits, dots, dashes or underscores.' });
+    if (!BARCODE_RE.test(typed)) return res.status(400).json({ error: 'A barcode is 1 to 64 letters, digits, dots, dashes or underscores, with at least one letter or digit.' });
 
     // RockMaker ignores case but CrystalEye's links do not: use the barcode as
     // RockMaker spells it. A plate not (yet) in RockMaker, or a check that
