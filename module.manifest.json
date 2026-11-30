@@ -1,7 +1,7 @@
 {
   "id": "mx",
   "label": "MX",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "tablePrefix": "mx_",
   "mountPath": "/mx",
   "backendEntry": "backend/index.js",

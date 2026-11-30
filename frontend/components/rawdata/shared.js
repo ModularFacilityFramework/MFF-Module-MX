@@ -17,12 +17,17 @@ export function formatCount(value) {
   return Number.isFinite(n) ? n.toLocaleString('en-GB') : '';
 }
 
-// The server sends UTC ISO text; show it in the browser's local time.
+// Every date MX shows goes through here: always day month year,
+// "dd/MM/yyyy HH:mm" in the browser's local time (user's rule, 30/11/2026;
+// never the locale default). The server sends UTC ISO text, used only for
+// storage, APIs and sorting. To be replaced by core's shared date formatter
+// once mff-core announces it.
+const pad = n => String(n).padStart(2, '0');
 export function formatDate(iso) {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 // A folder inside an archive is shown as "<archive path> ▸ <path inside>".
