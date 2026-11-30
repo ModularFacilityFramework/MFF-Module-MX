@@ -42,5 +42,5 @@ A person asks for one or more crystallization plates for one of their MFF projec
 
 - Pages: `registerplate` (ask, see the requests of projects one can read, cancel one's own while "Requested") and `registerplate_staff` (all requests, accept, decline, barcodes, staff note).
 - Tables: `mx_plate_requests`, `mx_plate_request_plates`, `mx_plate_request_events` (history).
-- Plate formats and screens will come from CrystalEye's lists; CrystalEye has none yet, so they are typed.
+- Plate formats and screens come from CrystalEye's lists (`/external/containers`, `/external/screens`); while a list is empty or cannot be read, the value is typed. CrystalEye's lists are empty until its desktop tool copies them from RockMaker.
 - MX's manifest requires `crystaleye` (its plate-link routes accept only delegated calls from MX), so CrystalEye, and with it Science, must be installed for MX.

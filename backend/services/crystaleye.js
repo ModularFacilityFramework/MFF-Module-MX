@@ -9,9 +9,11 @@
 //          403 requester cannot write the project, 404 cannot see it, 409 template or archived
 //   GET    /external/plate-links?requestId=  -> { links: [...] }
 //   DELETE /external/plate-links/<barcode>?requestId=
-// CrystalEye has no list of plate formats (RockMaker containers) or screens
-// yet (crystaleye 0.1.14): options() answers "not available", and the form
-// lets people type them.
+// Lists (crystaleye 0.1.15, 2edf41b): GET /external/containers
+//   -> { containers: [{ id, name, rows, columns, drops }], listedAt } (plate formats)
+// and GET /external/screens -> { screens: [{ id, name }], listedAt }. Both stay
+// empty until a CrystalEye desktop tool copies them from RockMaker; while a
+// list is empty or cannot be read, the form lets people type the value.
 // MX lists "crystaleye" in its manifest requires (CrystalEye requires only
 // "science", so there is no loop): /external routes accept only delegated
 // calls from mx.
@@ -45,8 +47,19 @@ module.exports = function crystaleye(coreApi) {
 
   return {
     // { available, formats: [{ id, name }], screens: [{ id, name }], error }
-    async options() {
-      return { available: false, formats: [], screens: [], error: 'CrystalEye has no list of plate formats or screens yet.' };
+    // available: CrystalEye has a list of plate formats to choose from.
+    async options(req) {
+      const [c, sc] = await Promise.all([call(req, 'GET', '/external/containers'), call(req, 'GET', '/external/screens')]);
+      const pick = list => (Array.isArray(list) ? list : [])
+        .filter(x => x && x.id !== undefined && x.id !== null && typeof x.name === 'string' && x.name.trim())
+        .map(x => ({ id: String(x.id), name: x.name.trim() }))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+      const formats = c.ok ? pick(c.data && c.data.containers) : [];
+      const screens = sc.ok ? pick(sc.data && sc.data.screens) : [];
+      let error = null;
+      if (!c.ok) error = `CrystalEye's list of plate formats could not be read: ${failure(c, 'no answer')}.`;
+      else if (!formats.length) error = 'CrystalEye has no list of plate formats yet.';
+      return { available: formats.length > 0, formats, screens, error };
     },
 
     // Link one barcode to the request's project. -> { ok, error }
