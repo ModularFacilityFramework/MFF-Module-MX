@@ -142,27 +142,28 @@ module.exports = function buildRouter(coreApi) {
     return { ok: false, reason: result.reason || 'error', error: scanErrorText(result), job: publicJob(result.job) };
   }
 
-  // ok false: Nucleo could not be asked. Jobs given anyway are the last known
-  // ones (core marks the unfinished ones stale); a missing job then means
-  // "not known", not "never scanned".
+  // When core's reply has `jobs` (also when Nucleo could not be asked), it
+  // comes from core's own table: null = core has no job for that folder, and
+  // unfinished jobs Nucleo could not confirm are marked stale. A reply without
+  // `jobs` (call refused, core failure) tells nothing: known is false.
   async function latestJobs(ids) {
-    if (!nucleoReady() || !ids.length) return { available: nucleoReady(), ok: nucleoReady(), jobs: {} };
+    if (!nucleoReady() || !ids.length) return { available: nucleoReady(), ok: nucleoReady(), known: true, jobs: {} };
     let r;
     try {
       r = await coreApi.nucleo.latest(ids.map(scanKey));
     } catch (err) {
       r = { ok: false, reason: 'error', error: err.message };
     }
-    const raw = (r && r.jobs && typeof r.jobs === 'object') ? r.jobs : {};
-    const jobs = Object.fromEntries(Object.entries(raw).filter(([, job]) => isJob(job)));
+    const known = Boolean(r && r.jobs && typeof r.jobs === 'object');
+    const jobs = known ? Object.fromEntries(Object.entries(r.jobs).filter(([, job]) => isJob(job))) : {};
     const ok = Boolean(r && r.ok);
-    return { available: true, ok, jobs, reason: ok ? null : (r && r.reason) || 'error', error: ok ? null : scanErrorText(r) };
+    return { available: true, ok, known, jobs, reason: ok ? null : (r && r.reason) || 'error', error: ok ? null : scanErrorText(r) };
   }
 
   async function cancelActive(folderId, user) {
     const latest = await latestJobs([folderId]);
     const job = latest.jobs[scanKey(folderId)];
-    if (!job && !latest.ok) return { ok: false, reason: latest.reason, error: latest.error };
+    if (!job && !latest.known) return { ok: false, reason: latest.reason, error: latest.error };
     if (!job || job.finished) return null;
     try {
       return await coreApi.nucleo.cancel(job.jobId, { requestedBy: user });
@@ -218,8 +219,8 @@ module.exports = function buildRouter(coreApi) {
         added_by_name: names[r.added_by] || null,
         removed_by_name: names[r.removed_by] || null,
         job,
-        // Nucleo could not be asked and nothing is known about this folder's scan.
-        jobUnknown: Boolean(scanned && !job && !latest.ok)
+        // Core's reply told nothing about this folder's scan (the tab keeps what it showed).
+        jobUnknown: Boolean(scanned && !latest.known)
       };
     });
     res.json({

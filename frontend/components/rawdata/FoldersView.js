@@ -51,7 +51,17 @@ function FoldersView({ coreApi, canManage }) {
 
   const load = useCallback(() => {
     api.get('/mx/rawdata/folders')
-      .then(res => { setFolders(res.data.folders); setScanning(res.data.scanning || { available: false }); setError(''); })
+      .then(res => {
+        // When the server could tell nothing about a folder's scan, keep the
+        // job shown before, marked as its last known state.
+        setFolders(prev => res.data.folders.map(f => {
+          if (!f.jobUnknown || f.job) return f;
+          const before = prev && prev.find(p => p.id === f.id && p.job);
+          return before ? { ...f, job: { ...before.job, stale: !before.job.finished }, jobUnknown: false } : f;
+        }));
+        setScanning(res.data.scanning || { available: false });
+        setError('');
+      })
       .catch(err => setError(errorText(err)));
   }, [api]);
   useEffect(load, [load]);
