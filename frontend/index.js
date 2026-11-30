@@ -12,8 +12,10 @@
 //     of its own UI to deserve a full page.
 // This module registers both, pointed at the same Dashboard component
 // (see frontend/components/Dashboard.js - the module's own tab bar,
-// styled per docs/MFF-Core_module-ui-guide.md), so both wiring paths are exercised.
-// Delete whichever this module doesn't need.
+// styled per docs/MFF-Core_module-ui-guide.md).
+// Keep registerMenuPage: other modules list their pages under MX's left-menu
+// entry with registerMenuPage's underModule (CrystalEye, core v0.1.240), and
+// lose their only place in the menu if this entry goes.
 //
 // `position` below is NOT part of coreApi today - registerDashboardTab only
 // reads {key, label, component}, so this field is currently a no-op. It's
