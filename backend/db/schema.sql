@@ -170,3 +170,62 @@ CREATE TABLE IF NOT EXISTS mx_rd_state (
   v TEXT NULL,
   updated_at DATETIME NULL                     -- written by the scanner (UTC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- ---------------------------------------------------------------------------
+-- Register plate for imaging. A person asks for one or more crystallization
+-- plates for an MFF project; staff accept or decline it and give each plate
+-- its barcode once it is set up. The plate-project link itself lives in
+-- CrystalEye (its table), made through coreApi.callModule per barcode.
+-- All DATETIME values are UTC. Project number and title are kept as they
+-- were when the request was made.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS mx_plate_requests (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  project_id VARCHAR(64) NOT NULL,
+  project_number VARCHAR(64) NULL,
+  project_title VARCHAR(255) NULL,
+  requested_by BIGINT NOT NULL,
+  requested_at DATETIME NOT NULL,
+  format_id VARCHAR(64) NULL,                  -- CrystalEye's id of the RockMaker container type, when chosen from its list
+  format_name VARCHAR(255) NOT NULL,
+  screen_id VARCHAR(64) NULL,                  -- CrystalEye's screen id, when chosen from its list
+  screen_name VARCHAR(255) NOT NULL,           -- the screen's name, or the typed "other / optimisation" text
+  screen_other TINYINT(1) NOT NULL DEFAULT 0,
+  plates_requested SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  notes TEXT NULL,
+  state ENUM('requested','accepted','set_up','declined','cancelled') NOT NULL DEFAULT 'requested',
+  staff_note TEXT NULL,
+  decided_by BIGINT NULL,                      -- who accepted, declined or cancelled it
+  decided_at DATETIME NULL,
+  decline_reason TEXT NULL,
+  updated_at DATETIME NOT NULL,
+  KEY idx_project (project_id),
+  KEY idx_state (state),
+  KEY idx_requested_by (requested_by)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- One row per plate that has its barcode.
+CREATE TABLE IF NOT EXISTS mx_plate_request_plates (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  request_id BIGINT UNSIGNED NOT NULL,
+  plate_no SMALLINT UNSIGNED NOT NULL,         -- 1 .. plates_requested
+  barcode VARCHAR(64) NOT NULL,
+  set_up_by BIGINT NOT NULL,
+  set_up_at DATETIME NOT NULL,
+  link_state ENUM('none','linked','failed') NOT NULL DEFAULT 'none',
+  link_error TEXT NULL,
+  UNIQUE KEY uq_barcode (barcode),
+  UNIQUE KEY uq_plate (request_id, plate_no)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Who did what to a request, and when.
+CREATE TABLE IF NOT EXISTS mx_plate_request_events (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  request_id BIGINT UNSIGNED NOT NULL,
+  at DATETIME NOT NULL,
+  by_user BIGINT NULL,
+  action VARCHAR(32) NOT NULL,                 -- requested, accepted, declined, cancelled, barcode, barcode_changed, link_retry, note, set_up
+  detail TEXT NULL,
+  KEY idx_request (request_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

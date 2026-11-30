@@ -35,3 +35,11 @@ Display only. guida-MX scans the folders on the tab's Folders list (through Nucl
 - Scans: Add folder and Rescan ask Nucleo to run guida-MX's `rawscan` task for that folder, through core's `coreApi.nucleo` (core 0.1.242 or later; declared in the manifest's `nucleoTasks`). One scan per folder at a time; the tab shows each folder's job and can stop it; removing a folder stops its scan. This module never scans itself.
 - Pages: `rawdata` (see the tab) and `rawdata_manage` (also change the folder list and start or stop scans), set in core's Access settings.
 - Tables: `mx_added_folders`, `mx_rd_dirs`, `mx_rd_files`, `mx_rd_datasets`, `mx_rd_series`, `mx_rd_state`. `backend/db/schema.sql` is the contract with the scanner: which columns each side writes, archives, and how gone records are kept.
+
+## Register plate for imaging tab
+
+A person asks for one or more crystallization plates for one of their MFF projects (core's project tabs at the top; write access needed): plate format, screen (or "other / optimisation" typed), number of plates and notes. Staff accept or decline (with a reason), then give each plate its barcode once it is set up; the request is "Set up" when every plate has one. For each barcode MX asks the CrystalEye module to link the plate to the project (`backend/services/crystaleye.js`, CrystalEye's `/external/plate-links`); a link CrystalEye refuses is shown with its reason and can be retried. Staff are e-mailed about new requests, the requester about each decision.
+
+- Pages: `registerplate` (ask, see the requests of projects one can read, cancel one's own while "Requested") and `registerplate_staff` (all requests, accept, decline, barcodes, staff note).
+- Tables: `mx_plate_requests`, `mx_plate_request_plates`, `mx_plate_request_events` (history).
+- Plate formats and screens will come from CrystalEye's lists; until it offers them they are typed.

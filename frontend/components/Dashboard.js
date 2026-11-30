@@ -17,6 +17,7 @@ import manifest from '../../module.manifest.json';
 import OverviewTab from './OverviewTab';
 import PageAccessTab from './PageAccessTab';
 import RawDataTab from './rawdata/RawDataTab';
+import RegisterPlateTab from './plates/RegisterPlateTab';
 
 // 'page-access' is deliberately not in here - it's staff-only by the same
 // canManageUsers check that gates editing it in PageAccessTab.js, not
@@ -29,7 +30,7 @@ const TABS = [
 // usePageState as its `validate` list, so a saved value that is no longer a
 // real tab (a tab removed from this module later) silently becomes the
 // default instead of an error.
-const ALL_TAB_KEYS = [...TABS.map(t => t.key), 'rawdata', 'page-access'];
+const ALL_TAB_KEYS = [...TABS.map(t => t.key), 'rawdata', 'registerplate', 'page-access'];
 
 const tabBarStyle = {
   display: 'flex',
@@ -79,6 +80,9 @@ function Dashboard({ coreApi }) {
   // rawdata_manage), not by the role table above: the backend answers 403
   // when this user may not see it. false = hidden, else { canManage }.
   const [rawdata, setRawdata] = useState(null);
+  // Register plate for imaging: shown when core's page access allows it
+  // (pages registerplate / registerplate_staff); the backend answers 403 otherwise.
+  const [plates, setPlates] = useState(null);
 
   useEffect(() => {
     api.get('/mx/page-access')
@@ -87,14 +91,18 @@ function Dashboard({ coreApi }) {
     api.get('/mx/rawdata/me')
       .then(res => setRawdata({ canManage: Boolean(res.data.canManage), folderPicker: Boolean(res.data.folderPicker) }))
       .catch(() => setRawdata(false));
+    api.get('/mx/plates/me')
+      .then(() => setPlates(true))
+      .catch(() => setPlates(false));
   }, [api]);
 
-  if (access === null || rawdata === null) return <div style={loadingStyle}>Loading...</div>;
+  if (access === null || rawdata === null || plates === null) return <div style={loadingStyle}>Loading...</div>;
 
   const visibleTabs = TABS.filter(
     tab => canManageUsers || (access[tab.key] || []).some(role => userRoles.includes(role))
   );
   if (rawdata) visibleTabs.push({ key: 'rawdata', label: 'Raw data', component: RawDataTab });
+  if (plates) visibleTabs.push({ key: 'registerplate', label: 'Register plate for imaging', component: RegisterPlateTab });
   if (canManageUsers) visibleTabs.push({ key: 'page-access', label: 'Page Access', component: PageAccessTab });
 
   const currentTab = visibleTabs.find(t => t.key === activeTab) || visibleTabs[0];
