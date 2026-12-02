@@ -9,9 +9,7 @@ import React, { useEffect, useState } from 'react';
 import styles from '../styles/OverviewTab.module.css';
 
 function OverviewTab({ coreApi }) {
-  const { api, useAuth, useRoles } = coreApi;
-  const { userData } = useAuth();
-  const { canManageUsers } = useRoles(userData);
+  const { api } = coreApi;
   const [things, setThings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -29,7 +27,6 @@ function OverviewTab({ coreApi }) {
   return (
     <div className={styles.container}>
       <h3>MX</h3>
-      {canManageUsers && <p className={styles.hint}>You have staff-level access in this module.</p>}
       {things.length === 0 ? (
         <p className={styles.empty}>No things yet.</p>
       ) : (

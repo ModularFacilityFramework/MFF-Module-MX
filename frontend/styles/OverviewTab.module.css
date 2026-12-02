@@ -12,13 +12,3 @@
 .error {
   color: #dc3545;
 }
-
-.hint {
-  font-size: 12px;
-  color: #856404;
-  background-color: #fff3cd;
-  border: 1px solid #ffc107;
-  border-radius: 4px;
-  padding: 8px 12px;
-  display: inline-block;
-}
