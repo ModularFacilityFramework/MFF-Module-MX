@@ -54,7 +54,7 @@ function RequestForm({ coreApi, projectId, onCreated }) {
   const screenChosen = screenId === OTHER ? Boolean(draft.screenText.trim()) : Boolean(screenId);
 
   return (
-    <form onSubmit={submit} aria-label="Ask for plates" style={{ border: '1px solid #ddd', borderRadius: '4px', padding: '12px', margin: '0 0 16px' }}>
+    <form onSubmit={submit} aria-label="Ask for plates" style={{ border: '1px solid var(--line)', borderRadius: '4px', padding: '12px', margin: '0 0 16px' }}>
       <h4 style={{ margin: '0 0 10px', fontSize: '14px' }}>Ask for plates</h4>
       {!listed && <div style={styles.warn}>{options.error || 'CrystalEye\'s list of plate formats is not available.'} Type the plate format instead.</div>}
       {error && <div style={styles.error}>{error}</div>}

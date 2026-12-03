@@ -47,8 +47,8 @@ function PlateRow({ coreApi, request, plateNo, plate, isStaff, onChanged, setErr
   return (
     <tr>
       <td style={styles.td}>{plateNo}</td>
-      <td style={styles.td}>{plate ? <strong>{plate.barcode}</strong> : <span style={{ color: '#777' }}>no barcode yet</span>}</td>
-      <td style={{ ...styles.td, color: plate && plate.link_state === 'failed' ? '#a00' : undefined }}>{link}</td>
+      <td style={styles.td}>{plate ? <strong>{plate.barcode}</strong> : <span style={styles.muted}>no barcode yet</span>}</td>
+      <td style={{ ...styles.td, color: plate && plate.link_state === 'failed' ? 'var(--danger)' : undefined }}>{link}</td>
       <td style={styles.td}>{plate ? `${plate.set_up_by_name || ''} ${formatDate(plate.set_up_at)}` : ''}</td>
       {isStaff && (
         <td style={styles.td}>

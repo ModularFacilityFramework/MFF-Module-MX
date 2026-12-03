@@ -36,6 +36,9 @@ export function register(coreApi) {
     key: manifest.id,
     label: manifest.label,
     component: () => <Dashboard coreApi={coreApi} />,
+    // Core v0.1.275: menu icon, and Focus mode for the big raw data tables (an older core ignores both).
+    icon: 'MX',
+    focus: true,
     position: 11 // placeholder - see comment above; real value depends on core's published numbers
   });
 
@@ -43,6 +46,8 @@ export function register(coreApi) {
     key: manifest.id,
     label: manifest.label,
     path: `/${manifest.id}`,
-    component: () => <Dashboard coreApi={coreApi} />
+    component: () => <Dashboard coreApi={coreApi} />,
+    icon: 'MX',
+    focus: true
   });
 }

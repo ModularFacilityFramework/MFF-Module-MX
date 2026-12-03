@@ -70,7 +70,7 @@ function DatasetsView({ coreApi, onOpen }) {
         <label style={{ fontSize: '13px' }}>
           <input type="checkbox" checked={filters.showGone} onChange={e => set({ showGone: e.target.checked })} /> Show gone
         </label>
-        <span style={{ fontSize: '13px', color: '#555' }}>{formatCount(shown.length)} of {formatCount(datasets.length)} datasets, {formatBytes(totalBytes)}</span>
+        <span style={{ fontSize: '13px', ...styles.muted }}>{formatCount(shown.length)} of {formatCount(datasets.length)} datasets, {formatBytes(totalBytes)}</span>
       </div>
       {data.truncated && <div style={styles.warn}>Only the first {formatCount(data.limit)} datasets are listed.</div>}
 
@@ -101,7 +101,7 @@ function DatasetsView({ coreApi, onOpen }) {
                   <td style={styles.td}>{d.trip || ''}</td>
                   <td style={styles.td}>
                     <button type="button" style={styles.link} onClick={() => onOpen(d.id)} title={d.dir_path}>{d.visit}</button>
-                    {d.in_archive && <span style={{ fontSize: '11px', color: '#666' }}> (archive)</span>}
+                    {d.in_archive && <span style={{ fontSize: '11px', ...styles.muted }}> (archive)</span>}
                   </td>
                   <td style={styles.tdNum}>{formatCount(d.n_files)}</td>
                   <td style={styles.tdNum}>{formatBytes(d.total_bytes)}</td>

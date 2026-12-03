@@ -26,7 +26,6 @@ function OverviewTab({ coreApi }) {
 
   return (
     <div className={styles.container}>
-      <h3>MX</h3>
       {things.length === 0 ? (
         <p className={styles.empty}>No things yet.</p>
       ) : (

@@ -36,7 +36,7 @@ function ScannerStatus({ coreApi }) {
       Scanner {stale ? `last seen ${formatDate(beatText)}` : 'running'}
       {running && !stale ? `, scanning ${current || 'a folder'}` : ''}
       {byKey['scanner.version'] && byKey['scanner.version'].v ? ` (version ${byKey['scanner.version'].v})` : ''}.
-      {lastError && <span style={{ color: '#a00' }}> Last error: {lastError}</span>}
+      {lastError && <span style={styles.danger}> Last error: {lastError}</span>}
     </p>
   );
 }

@@ -1,14 +1,14 @@
 .container {
   /* No padding here on purpose - Dashboard.js's sub-tab content panel
-     already applies padding: 20px around whichever tab is active. */
+     already applies the page padding (8 px since core v0.1.275). */
 }
 
 .loading,
 .empty {
-  color: #666;
+  color: var(--ink-muted);
   font-style: italic;
 }
 
 .error {
-  color: #dc3545;
+  color: var(--danger);
 }

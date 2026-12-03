@@ -15,16 +15,16 @@ function jobLabel(job) {
 }
 
 function JobCell({ job, unknown }) {
-  if (!job) return <span style={{ color: '#777' }}>{unknown ? 'Not known just now' : 'No scan asked yet'}</span>;
+  if (!job) return <span style={styles.muted}>{unknown ? 'Not known just now' : 'No scan asked yet'}</span>;
   const when = job.finished ? job.finishedAt : job.startedAt || job.createdAt;
   return (
     <div>
-      <strong style={{ color: job.state === 'failed' ? '#a00' : job.finished ? '#333' : '#0a5' }}>{jobLabel(job)}</strong>
-      {when && <span style={{ color: '#666' }}> {formatDate(when)}</span>}
-      {job.requestedById !== null && <div style={{ fontSize: '12px', color: '#666' }}>asked by {job.requestedBy || `user ${job.requestedById}`}</div>}
-      {!job.finished && job.progress && job.progress.message && <div style={{ fontSize: '12px', color: '#555', wordBreak: 'break-all' }}>{job.progress.message}</div>}
-      {job.error && <div style={{ fontSize: '12px', color: '#a00' }}>{job.error}</div>}
-      {job.stale && <div style={{ fontSize: '12px', color: '#856404' }}>last known state</div>}
+      <strong style={{ color: job.state === 'failed' ? 'var(--danger)' : job.finished ? 'var(--ink)' : 'var(--status-ok)' }}>{jobLabel(job)}</strong>
+      {when && <span style={styles.muted}> {formatDate(when)}</span>}
+      {job.requestedById !== null && <div style={{ fontSize: '12px', ...styles.muted }}>asked by {job.requestedBy || `user ${job.requestedById}`}</div>}
+      {!job.finished && job.progress && job.progress.message && <div style={{ fontSize: '12px', ...styles.muted, wordBreak: 'break-all' }}>{job.progress.message}</div>}
+      {job.error && <div style={{ fontSize: '12px', ...styles.danger }}>{job.error}</div>}
+      {job.stale && <div style={{ fontSize: '12px', ...styles.muted, fontStyle: 'italic' }}>last known state</div>}
     </div>
   );
 }
@@ -247,7 +247,7 @@ function FoldersView({ coreApi, canManage, folderPicker }) {
                   <td style={styles.td}>{f.role === 'exclude' ? 'Excluded' : 'Scanned'}</td>
                   <td style={styles.td}>
                     {f.role === 'exclude' ? '' : SCAN_STATE_LABELS[f.scan_state] || f.scan_state}
-                    {f.scan_error && <div style={{ color: '#a00', fontSize: '12px' }}>{f.scan_error}</div>}
+                    {f.scan_error && <div style={{ ...styles.danger, fontSize: '12px' }}>{f.scan_error}</div>}
                   </td>
                   <td style={styles.td}>{f.role === 'exclude' ? '' : formatDate(f.scan_finished_at)}</td>
                   <td style={styles.td}>{f.role === 'exclude' ? '' : <JobCell job={f.job} unknown={f.jobUnknown} />}</td>

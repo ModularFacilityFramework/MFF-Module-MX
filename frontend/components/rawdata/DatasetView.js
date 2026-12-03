@@ -124,14 +124,14 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
         <span>Files</span><span>{formatCount(ds.n_files)} ({formatBytes(ds.total_bytes)})</span>
         <span>Series / images</span><span>{formatCount(ds.n_series)} / {formatCount(ds.n_images)} {ds.formats ? `(${ds.formats})` : ''}</span>
         <span>Data written</span><span>{formatDate(ds.first_mtime)} – {formatDate(ds.last_mtime)}</span>
-        <span>Last scan</span><span>{formatDate(ds.last_scan_at)} {ds.scan_state !== 'ok' && <span style={{ color: '#a00' }}>({ds.scan_state}{ds.scan_error ? `: ${ds.scan_error}` : ''})</span>}</span>
+        <span>Last scan</span><span>{formatDate(ds.last_scan_at)} {ds.scan_state !== 'ok' && <span style={ds.scan_state === 'error' ? styles.danger : undefined}>({ds.scan_state}{ds.scan_error ? `: ${ds.scan_error}` : ''})</span>}</span>
       </div>
       <label style={{ fontSize: '13px' }}>
         <input type="checkbox" checked={showGone} onChange={e => setShowGone(e.target.checked)} /> Show gone files and folders
       </label>
 
       <h4 style={styles.section}>
-        <button type="button" style={{ ...styles.link, fontSize: '14px', fontWeight: 'bold', color: '#333' }} onClick={() => setShowSeries(!showSeries)} aria-expanded={showSeries}>
+        <button type="button" style={{ ...styles.link, fontSize: '14px', fontWeight: 'bold', color: 'var(--ink)' }} onClick={() => setShowSeries(!showSeries)} aria-expanded={showSeries}>
           {showSeries ? '▾' : '▸'} Image series ({formatCount(series.rows.length)})
         </button>
       </h4>

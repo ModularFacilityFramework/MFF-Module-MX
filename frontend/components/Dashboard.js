@@ -32,31 +32,28 @@ const TABS = [
 // default instead of an error.
 const ALL_TAB_KEYS = [...TABS.map(t => t.key), 'rawdata', 'registerplate', 'page-access'];
 
+// Sub-tabs follow core's tab rules (docs/MFF-Core_module-ui-guide.md, "Theme and
+// layout (core v0.1.275)"): theme variables, no hex colours, and no outer panel
+// or padding of our own (core gives the page 8 px).
 const tabBarStyle = {
   display: 'flex',
-  borderBottom: '1px solid #dee2e6',
-  marginBottom: '20px',
-  backgroundColor: '#f8f9fa'
+  flexWrap: 'wrap',
+  borderBottom: '1px solid var(--line)',
+  marginBottom: '8px',
+  backgroundColor: 'var(--surface-alt)'
 };
 
 function tabStyle(isActive) {
   return {
-    padding: '10px 20px',
+    padding: '6px 14px',
     cursor: 'pointer',
-    backgroundColor: isActive ? '#ffffff' : 'transparent',
-    borderBottom: isActive ? '2px solid #007bff' : 'none',
-    fontWeight: isActive ? 'bold' : 'normal',
-    border: isActive ? '1px solid #dee2e6' : 'none',
+    color: isActive ? 'var(--brand)' : 'var(--ink)',
+    backgroundColor: isActive ? 'var(--surface)' : 'transparent',
+    borderBottom: isActive ? '2px solid var(--brand)' : '2px solid transparent',
+    fontWeight: isActive ? 600 : 'normal',
     fontSize: '13px'
   };
 }
-
-const contentPanelStyle = {
-  backgroundColor: '#ffffff',
-  padding: '20px',
-  border: '1px solid #dee2e6',
-  borderRadius: '0 0 4px 4px'
-};
 
 const loadingStyle = { textAlign: 'center', padding: '20px' };
 
@@ -122,7 +119,7 @@ function Dashboard({ coreApi }) {
           </div>
         ))}
       </div>
-      <div style={contentPanelStyle}>
+      <div>
         <ActiveComponent coreApi={coreApi} canManage={Boolean(rawdata && rawdata.canManage)} folderPicker={Boolean(rawdata && rawdata.folderPicker)} />
       </div>
     </div>
