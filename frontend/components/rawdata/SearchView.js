@@ -1,6 +1,7 @@
 // Search every recorded file by part of its name (or its visit), kind and year.
 import React, { useEffect, useState } from 'react';
 import { displayPath, errorText, formatBytes, formatCount, formatDate, styles } from './shared';
+import { helpFor } from '../help';
 
 const DEFAULT_SEARCH = { q: '', kind: '', year: '', includeGone: false, page: 0, ran: false };
 const isSearch = v => v && typeof v === 'object' && typeof v.q === 'string' && typeof v.kind === 'string' &&
@@ -9,6 +10,7 @@ const isSearch = v => v && typeof v === 'object' && typeof v.q === 'string' && t
 function SearchView({ coreApi, onOpenDataset }) {
   const { api, usePageState, useSortedRows } = coreApi;
   const { SortHeader } = coreApi.ui;
+  const h = helpFor(coreApi, 'rawdata');
   // `search` is the form; `ran` with its values is the search last run, run again on return.
   const [search, setSearch] = usePageState('mx.rawdata.search', DEFAULT_SEARCH, isSearch);
   const [kinds, setKinds] = useState([]);
@@ -64,7 +66,7 @@ function SearchView({ coreApi, onOpenDataset }) {
         </select>
         <input style={{ ...styles.input, width: '80px' }} placeholder="Year" aria-label="Year" inputMode="numeric" value={search.year} onChange={e => set({ year: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
         <label style={{ fontSize: '13px' }}>
-          <input type="checkbox" checked={search.includeGone} onChange={e => set({ includeGone: e.target.checked })} /> Include gone
+          <input type="checkbox" checked={search.includeGone} onChange={e => set({ includeGone: e.target.checked })} /> {h.tip('include_gone', 'Include gone', 'gone')}
         </label>
         <button type="submit" style={styles.button} disabled={busy}>{busy ? 'Searching...' : 'Search'}</button>
       </form>
@@ -91,11 +93,11 @@ function SearchView({ coreApi, onOpenDataset }) {
                 <thead style={styles.thead}>
                   <tr>
                     <SortHeader table={table} column="name" label="File" style={styles.th}>File</SortHeader>
-                    <SortHeader table={table} column="visit" label="Dataset" style={styles.th}>Dataset</SortHeader>
-                    <SortHeader table={table} column="folder" label="Folder" style={styles.th}>Folder</SortHeader>
-                    <SortHeader table={table} column="kind" label="Kind" style={styles.th}>Kind</SortHeader>
-                    <SortHeader table={table} column="size" label="Size" style={styles.th}>Size</SortHeader>
-                    <SortHeader table={table} column="mtime" label="Last change" style={styles.th}>Last change</SortHeader>
+                    <SortHeader table={table} column="visit" label="Dataset" style={styles.th}>{h.tip('dataset', 'Dataset', 'search-files')}</SortHeader>
+                    <SortHeader table={table} column="folder" label="Folder" style={styles.th}>{h.tip('folder', 'Folder', 'search-files')}</SortHeader>
+                    <SortHeader table={table} column="kind" label="Kind" style={styles.th}>{h.tip('kind', 'Kind', 'search-files')}</SortHeader>
+                    <SortHeader table={table} column="size" label="Size" style={styles.th}>{h.tip('size', 'Size', 'search-files')}</SortHeader>
+                    <SortHeader table={table} column="mtime" label="Last change" style={styles.th}>{h.tip('last_change', 'Last change', 'search-files')}</SortHeader>
                   </tr>
                 </thead>
                 <tbody>

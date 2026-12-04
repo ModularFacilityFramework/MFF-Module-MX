@@ -3,6 +3,7 @@
 // The unsent form is kept per user and project.
 import React, { useEffect, useState } from 'react';
 import { errorText, styles } from '../rawdata/shared';
+import { helpFor } from '../help';
 
 const MAX_PLATES = 24;
 const OTHER = '__other__';
@@ -12,6 +13,7 @@ const isDraft = v => v && typeof v === 'object' && typeof v.formatId === 'string
 
 function RequestForm({ coreApi, projectId, onCreated }) {
   const { api, usePageState } = coreApi;
+  const h = helpFor(coreApi, 'registerplate');
   const [draft, setDraft, resetDraft] = usePageState(`mx.registerplate.draft:${projectId}`, EMPTY, isDraft);
   const [options, setOptions] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -55,11 +57,11 @@ function RequestForm({ coreApi, projectId, onCreated }) {
 
   return (
     <form onSubmit={submit} aria-label="Ask for plates" style={{ border: '1px solid var(--line)', borderRadius: '4px', padding: '12px', margin: '0 0 16px' }}>
-      <h4 style={{ margin: '0 0 10px', fontSize: '14px' }}>Ask for plates</h4>
+      <h4 style={{ margin: '0 0 10px', fontSize: '14px' }}>Ask for plates {h.icon('ask-for-plates', 'Ask for plates')}</h4>
       {!listed && <div style={styles.warn}>{options.error || 'CrystalEye\'s list of plate formats is not available.'} Type the plate format instead.</div>}
       {error && <div style={styles.error}>{error}</div>}
       <div style={{ ...styles.toolbar, alignItems: 'flex-start' }}>
-        <label style={{ fontSize: '13px' }}>Plate format<br />
+        <label style={{ fontSize: '13px' }}>{h.tip('format', 'Plate format', 'ask-for-plates')}<br />
           {listed ? (
             <select style={styles.input} aria-label="Plate format" value={formatId} onChange={e => set({ formatId: e.target.value })}>
               <option value="">Choose...</option>
@@ -69,7 +71,7 @@ function RequestForm({ coreApi, projectId, onCreated }) {
             <input style={styles.input} aria-label="Plate format" placeholder="e.g. 2 Drop MRC" value={draft.formatText} onChange={e => set({ formatText: e.target.value })} />
           )}
         </label>
-        <label style={{ fontSize: '13px' }}>Screen<br />
+        <label style={{ fontSize: '13px' }}>{h.tip('screen', 'Screen', 'ask-for-plates')}<br />
           <select style={styles.input} aria-label="Screen" value={screenId} onChange={e => set({ screenId: e.target.value })}>
             {screens.length > 0 && <option value="">Choose...</option>}
             {screens.map(s => <option key={s.id} value={String(s.id)}>{s.folder ? `${s.name} (${s.folder})` : s.name}</option>)}
@@ -79,12 +81,12 @@ function RequestForm({ coreApi, projectId, onCreated }) {
             <input style={{ ...styles.input, display: 'block', marginTop: '4px', minWidth: '260px' }} aria-label="Screen (other / optimisation)" placeholder="Describe the screen" value={draft.screenText} onChange={e => set({ screenText: e.target.value })} />
           )}
         </label>
-        <label style={{ fontSize: '13px' }}>Plates<br />
+        <label style={{ fontSize: '13px' }}>{h.tip('plates', 'Plates', 'ask-for-plates')}<br />
           <input style={{ ...styles.input, width: '70px' }} aria-label="Number of plates" type="number" min="1" max={MAX_PLATES} value={draft.plates}
             onChange={e => set({ plates: Math.max(1, Math.min(MAX_PLATES, Number.parseInt(e.target.value, 10) || 1)) })} />
         </label>
       </div>
-      <label style={{ fontSize: '13px', display: 'block' }}>Notes (protein, concentration, drop ratio, wishes)<br />
+      <label style={{ fontSize: '13px', display: 'block' }}>{h.tip('notes', 'Notes (protein, concentration, drop ratio, wishes)', 'ask-for-plates')}<br />
         <textarea style={{ ...styles.input, width: '100%', minHeight: '60px', boxSizing: 'border-box' }} aria-label="Notes" value={draft.notes} onChange={e => set({ notes: e.target.value })} />
       </label>
       <button type="submit" style={{ ...styles.button, marginTop: '8px' }} disabled={busy || !formatChosen || !screenChosen}>{busy ? 'Sending...' : 'Send request'}</button>

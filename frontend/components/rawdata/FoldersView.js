@@ -3,6 +3,7 @@
 // and Rescan ask Nucleo (through MX's backend and core) to run guida-MX's scan.
 import React, { useCallback, useEffect, useState } from 'react';
 import { SCAN_STATE_LABELS, errorText, formatDate, styles } from './shared';
+import { helpFor } from '../help';
 
 const POLL_MS = 5000;
 const JOB_LABELS = { queued: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Stopped' };
@@ -41,6 +42,7 @@ const isDraft = v => v && typeof v === 'object' && typeof v.path === 'string' &&
 function FoldersView({ coreApi, canManage, folderPicker }) {
   const { api, usePageState, useSortedRows } = coreApi;
   const { SortHeader, ServerFolderPicker } = coreApi.ui;
+  const h = helpFor(coreApi, 'rawdata');
   // Core's server-folder browser (core 0.1.244+): Add folder picks a folder
   // inside /home instead of typing it. Without it, the path is typed.
   const pickerReady = Boolean(folderPicker && ServerFolderPicker);
@@ -180,6 +182,7 @@ function FoldersView({ coreApi, canManage, folderPicker }) {
           <div style={styles.toolbar}>
             <button type="button" style={styles.button} onClick={() => setAdding(true)}>Add folder…</button>
             <span style={styles.hint}>Choose a folder inside /home on the MFF server.</span>
+            {h.icon('folders', 'Folders')}
           </div>
           <form onSubmit={add} style={styles.toolbar} aria-label="Exclude a place">
             <input
@@ -229,14 +232,14 @@ function FoldersView({ coreApi, canManage, folderPicker }) {
           <table style={styles.table}>
             <thead style={styles.thead}>
               <tr>
-                <SortHeader table={active} column="path" label="Path" style={styles.th}>Path</SortHeader>
-                <SortHeader table={active} column="role" label="Kind" style={styles.th}>Kind</SortHeader>
-                <SortHeader table={active} column="state" label="Scan state" style={styles.th}>Scan state</SortHeader>
-                <SortHeader table={active} column="lastScan" label="Last scan" style={styles.th}>Last scan</SortHeader>
-                <SortHeader table={active} column="job" label="Scan job" style={styles.th}>Scan job</SortHeader>
-                <SortHeader table={active} column="added" label="Added" style={styles.th}>Added</SortHeader>
-                <SortHeader table={active} column="addedBy" label="Added by" style={styles.th}>Added by</SortHeader>
-                <SortHeader table={active} column="note" label="Note" style={styles.th}>Note</SortHeader>
+                <SortHeader table={active} column="path" label="Path" style={styles.th}>{h.tip('path', 'Path', 'folders')}</SortHeader>
+                <SortHeader table={active} column="role" label="Kind" style={styles.th}>{h.tip('folder_kind', 'Kind', 'folders')}</SortHeader>
+                <SortHeader table={active} column="state" label="Scan state" style={styles.th}>{h.tip('scan_state', 'Scan state', 'folders')}</SortHeader>
+                <SortHeader table={active} column="lastScan" label="Last scan" style={styles.th}>{h.tip('last_scan', 'Last scan', 'folders')}</SortHeader>
+                <SortHeader table={active} column="job" label="Scan job" style={styles.th}>{h.tip('scan_job', 'Scan job', 'folders')}</SortHeader>
+                <SortHeader table={active} column="added" label="Added" style={styles.th}>{h.tip('added', 'Added', 'folders')}</SortHeader>
+                <SortHeader table={active} column="addedBy" label="Added by" style={styles.th}>{h.tip('added_by', 'Added by', 'folders')}</SortHeader>
+                <SortHeader table={active} column="note" label="Note" style={styles.th}>{h.tip('note', 'Note', 'folders')}</SortHeader>
                 {canManage && <th style={styles.th}>Actions</th>}
               </tr>
             </thead>
@@ -279,8 +282,8 @@ function FoldersView({ coreApi, canManage, folderPicker }) {
               <table style={styles.table}>
                 <thead style={styles.thead}>
                   <tr>
-                    <SortHeader table={removed} column="path" label="Path" style={styles.th}>Path</SortHeader>
-                    <SortHeader table={removed} column="role" label="Kind" style={styles.th}>Kind</SortHeader>
+                    <SortHeader table={removed} column="path" label="Path" style={styles.th}>{h.tip('path', 'Path', 'folders')}</SortHeader>
+                    <SortHeader table={removed} column="role" label="Kind" style={styles.th}>{h.tip('folder_kind', 'Kind', 'folders')}</SortHeader>
                     <SortHeader table={removed} column="removed" label="Removed" style={styles.th}>Removed</SortHeader>
                     <SortHeader table={removed} column="removedBy" label="Removed by" style={styles.th}>Removed by</SortHeader>
                   </tr>

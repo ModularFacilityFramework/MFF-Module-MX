@@ -4,6 +4,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { errorText, formatDate, styles } from '../rawdata/shared';
 import { STATE_LABELS, platesText, screenLabel } from './RequestsTable';
+import { helpFor } from '../help';
 
 const ACTION_LABELS = {
   requested: 'Asked for', accepted: 'Accepted', declined: 'Declined', cancelled: 'Cancelled', barcode: 'Barcode given',
@@ -68,6 +69,7 @@ function PlateRow({ coreApi, request, plateNo, plate, isStaff, onChanged, setErr
 function RequestView({ coreApi, requestId, onBack, onMissing }) {
   const { api, usePageState, useSortedRows } = coreApi;
   const { SortHeader } = coreApi.ui;
+  const h = helpFor(coreApi, 'registerplate');
   const { userData: me } = coreApi.useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -127,6 +129,7 @@ function RequestView({ coreApi, requestId, onBack, onMissing }) {
       <div style={styles.toolbar}>
         <button type="button" style={styles.buttonPlain} onClick={onBack}>← Back</button>
         <strong style={{ fontSize: '15px' }}>Plate request #{r.id}</strong>
+        {h.icon(isStaff ? 'plates-staff' : 'plate-request-page', 'Plate request')}
         <span style={{ fontSize: '13px' }}>{STATE_LABELS[r.state] || r.state}</span>
       </div>
       {error && <div style={styles.error}>{error}</div>}
@@ -163,10 +166,10 @@ function RequestView({ coreApi, requestId, onBack, onMissing }) {
             <table style={styles.table}>
               <thead style={styles.thead}>
                 <tr>
-                  <SortHeader table={plates} column="n" label="Plate" style={styles.th}>Plate</SortHeader>
-                  <SortHeader table={plates} column="barcode" label="Barcode" style={styles.th}>Barcode</SortHeader>
-                  <SortHeader table={plates} column="link" label="CrystalEye" style={styles.th}>CrystalEye</SortHeader>
-                  <SortHeader table={plates} column="setUp" label="Set up" style={styles.th}>Set up by</SortHeader>
+                  <SortHeader table={plates} column="n" label="Plate" style={styles.th}>{h.tip('plate', 'Plate', 'plate-request-page')}</SortHeader>
+                  <SortHeader table={plates} column="barcode" label="Barcode" style={styles.th}>{h.tip('barcodes', 'Barcode', 'plate-request-page')}</SortHeader>
+                  <SortHeader table={plates} column="link" label="CrystalEye" style={styles.th}>{h.tip('crystaleye', 'CrystalEye', 'plate-request-page')}</SortHeader>
+                  <SortHeader table={plates} column="setUp" label="Set up" style={styles.th}>{h.tip('set_up_by', 'Set up by', 'plate-request-page')}</SortHeader>
                   {isStaff && <th style={styles.th}>Barcode entry</th>}
                 </tr>
               </thead>

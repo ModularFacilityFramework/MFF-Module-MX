@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import manifest from '../../module.manifest.json';
+import { helpFor } from './help';
 
 // Key shape: <moduleId>.<page>.<what>. Holds this tab's unsaved edits (the
 // "draft") per user, so leaving the tab or reloading doesn't lose them.
@@ -42,6 +43,7 @@ const savedChipStyle = { display: 'inline-block', padding: '2px 6px', margin: '0
 function PageAccessTab({ coreApi }) {
   const { api, usePageState, useSortedRows } = coreApi;
   const { SortHeader } = coreApi.ui;
+  const h = helpFor(coreApi, 'page-access');
   // Save is offered only to the people the server lets save (it answers 403
   // to everyone else), so facility staff see this tab read-only.
   const [canSave, setCanSave] = useState(null);
@@ -108,12 +110,13 @@ function PageAccessTab({ coreApi }) {
 
   return (
     <div>
+      <div>{h.icon('changing-access', 'Page Access')}</div>
       {!canSave && <p style={hintStyle}>Read-only - you cannot change page access.</p>}
       <div style={wrapperStyle}>
         <table style={tableStyle}>
           <thead style={theadStyle}>
             <tr>
-              <SortHeader table={table} column="page" label="Page" style={thStyle}>Page</SortHeader>
+              <SortHeader table={table} column="page" label="Page" style={thStyle}>{h.tip('roles', 'Page', 'changing-access')}</SortHeader>
               {roles.map(role => (
                 <SortHeader key={role} table={table} column={roleColumn(role)} label={role} style={thStyle}>{role}</SortHeader>
               ))}

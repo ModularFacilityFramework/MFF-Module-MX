@@ -1,6 +1,7 @@
 // A sortable table of plate requests (one project's, or all of them for staff).
 import React from 'react';
 import { formatDate, styles } from '../rawdata/shared';
+import { helpFor } from '../help';
 
 export const STATE_LABELS = {
   requested: 'Requested',
@@ -22,6 +23,7 @@ export function screenLabel(r) {
 function RequestsTable({ coreApi, requests, rememberAs, showProject, onOpen }) {
   const { useSortedRows } = coreApi;
   const { SortHeader } = coreApi.ui;
+  const h = helpFor(coreApi, 'registerplate');
   const columns = {
     id: { value: r => r.id, type: 'number' },
     asked: { value: r => r.requested_at, type: 'date' },
@@ -42,16 +44,16 @@ function RequestsTable({ coreApi, requests, rememberAs, showProject, onOpen }) {
       <table style={styles.table}>
         <thead style={styles.thead}>
           <tr>
-            <SortHeader table={table} column="id" label="Request" style={styles.th}>#</SortHeader>
+            <SortHeader table={table} column="id" label="Request" style={styles.th}>{h.tip('request', '#', 'plate-requests')}</SortHeader>
             {showProject && <SortHeader table={table} column="project" label="Project" style={styles.th}>Project</SortHeader>}
-            <SortHeader table={table} column="asked" label="Asked on" style={styles.th}>Asked on</SortHeader>
-            <SortHeader table={table} column="by" label="Asked by" style={styles.th}>Asked by</SortHeader>
-            <SortHeader table={table} column="format" label="Plate format" style={styles.th}>Plate format</SortHeader>
-            <SortHeader table={table} column="screen" label="Screen" style={styles.th}>Screen</SortHeader>
-            <SortHeader table={table} column="plates" label="Plates" style={styles.th}>Plates</SortHeader>
-            <SortHeader table={table} column="barcodes" label="Barcodes" style={styles.th}>Barcodes</SortHeader>
-            <SortHeader table={table} column="state" label="State" style={styles.th}>State</SortHeader>
-            <SortHeader table={table} column="changed" label="Last change" style={styles.th}>Last change</SortHeader>
+            <SortHeader table={table} column="asked" label="Asked on" style={styles.th}>{h.tip('asked_on', 'Asked on', 'plate-requests')}</SortHeader>
+            <SortHeader table={table} column="by" label="Asked by" style={styles.th}>{h.tip('asked_by', 'Asked by', 'plate-requests')}</SortHeader>
+            <SortHeader table={table} column="format" label="Plate format" style={styles.th}>{h.tip('format', 'Plate format', 'plate-requests')}</SortHeader>
+            <SortHeader table={table} column="screen" label="Screen" style={styles.th}>{h.tip('screen', 'Screen', 'plate-requests')}</SortHeader>
+            <SortHeader table={table} column="plates" label="Plates" style={styles.th}>{h.tip('plates', 'Plates', 'plate-requests')}</SortHeader>
+            <SortHeader table={table} column="barcodes" label="Barcodes" style={styles.th}>{h.tip('barcodes', 'Barcodes', 'plate-requests')}</SortHeader>
+            <SortHeader table={table} column="state" label="State" style={styles.th}>{h.tip('state', 'State', 'plate-requests')}</SortHeader>
+            <SortHeader table={table} column="changed" label="Last change" style={styles.th}>{h.tip('last_change', 'Last change', 'plate-requests')}</SortHeader>
           </tr>
         </thead>
         <tbody>

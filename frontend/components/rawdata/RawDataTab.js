@@ -7,12 +7,14 @@ import DatasetView from './DatasetView';
 import FoldersView from './FoldersView';
 import SearchView from './SearchView';
 import { asUtc, formatDate, styles } from './shared';
+import { helpFor } from '../help';
 
 const VIEWS = [
   { key: 'datasets', label: 'Datasets' },
   { key: 'search', label: 'Search files' },
   { key: 'folders', label: 'Folders' }
 ];
+const VIEW_ANCHORS = { datasets: 'datasets', search: 'search-files', folders: 'folders' };
 const HEARTBEAT_STALE_MS = 15 * 60 * 1000;
 const isDatasetId = v => v === null || (Number.isInteger(v) && v > 0);
 
@@ -22,6 +24,7 @@ function ScannerStatus({ coreApi }) {
     coreApi.api.get('/mx/rawdata/state').then(res => setState(res.data)).catch(() => setState(null));
   }, [coreApi.api]);
   if (!state) return null;
+  const h = helpFor(coreApi, 'rawdata');
   const byKey = Object.fromEntries(state.state.map(r => [r.k, r]));
   const beat = byKey['scanner.heartbeat'];
   if (!beat) return <p style={styles.hint}>The scanner has not reported yet.</p>;
@@ -33,7 +36,7 @@ function ScannerStatus({ coreApi }) {
   const lastError = byKey['scan.last_error'] && byKey['scan.last_error'].v;
   return (
     <p style={styles.hint}>
-      Scanner {stale ? `last seen ${formatDate(beatText)}` : 'running'}
+      {h.tip('scanner', 'Scanner')} {stale ? `last seen ${formatDate(beatText)}` : 'running'}
       {running && !stale ? `, scanning ${current || 'a folder'}` : ''}
       {byKey['scanner.version'] && byKey['scanner.version'].v ? ` (version ${byKey['scanner.version'].v})` : ''}.
       {lastError && <span style={styles.danger}> Last error: {lastError}</span>}
@@ -43,6 +46,7 @@ function ScannerStatus({ coreApi }) {
 
 function RawDataTab({ coreApi, canManage, folderPicker }) {
   const { usePageState } = coreApi;
+  const h = helpFor(coreApi, 'rawdata');
   const [view, setView] = usePageState('mx.rawdata.view', 'datasets', VIEWS.map(v => v.key));
   const [datasetId, setDatasetId] = usePageState('mx.rawdata.dataset', null, isDatasetId);
 
@@ -59,6 +63,7 @@ function RawDataTab({ coreApi, canManage, folderPicker }) {
             {v.label}
           </button>
         ))}
+        {h.icon(VIEW_ANCHORS[view], VIEWS.find(v => v.key === view).label)}
       </div>
       {view === 'datasets' && (datasetId
         ? <DatasetView key={datasetId} coreApi={coreApi} datasetId={datasetId} onBack={() => setDatasetId(null)} onMissing={missing} />

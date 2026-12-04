@@ -6,9 +6,12 @@ import { errorText, styles } from '../rawdata/shared';
 import RequestForm from './RequestForm';
 import RequestView from './RequestView';
 import RequestsTable from './RequestsTable';
+import { helpFor } from '../help';
 
 const isId = v => v === null || (Number.isInteger(v) && v > 0);
 const STAFF_FILTERS = { state: 'open', q: '' };
+// Help page anchors for the two lists (docs/help/mx/registerplate.md).
+const LIST_HELP = { project: 'plate-requests', staff: 'plates-staff' };
 const isFilters = v => v && typeof v === 'object' && (v.state === 'open' || v.state === 'all') && typeof v.q === 'string';
 
 function ProjectRequests({ coreApi, projectId, onOpen }) {
@@ -59,6 +62,7 @@ function StaffRequests({ coreApi, onOpen }) {
 function RegisterPlateTab({ coreApi }) {
   const { api, usePageState } = coreApi;
   const { ProjectTabs, ProjectTask } = coreApi.ui;
+  const h = helpFor(coreApi, 'registerplate');
   const [me, setMe] = useState(null);
   const [view, setView] = usePageState('mx.registerplate.view', 'project', ['project', 'staff']);
   const [openId, setOpenId] = usePageState('mx.registerplate.open', null, isId);
@@ -82,11 +86,13 @@ function RegisterPlateTab({ coreApi }) {
       <p style={styles.hint}>
         Ask for crystallization plates for one of your projects. Staff set them up and give each plate its barcode, which ties the
         plate to the project for imaging (in CrystalEye).
+        {' '}{h.icon('ask-for-plates', 'Register plate for imaging')}
       </p>
       {me.isStaff && (
         <div style={styles.subTabs} role="tablist">
           <button type="button" role="tab" aria-selected={currentView === 'project'} style={styles.subTab(currentView === 'project')} onClick={() => setView('project')}>By project</button>
           <button type="button" role="tab" aria-selected={currentView === 'staff'} style={styles.subTab(currentView === 'staff')} onClick={() => setView('staff')}>All requests (staff)</button>
+          {h.icon(LIST_HELP[currentView], currentView === 'staff' ? 'All requests' : 'Your requests')}
         </div>
       )}
       {currentView === 'staff' ? (

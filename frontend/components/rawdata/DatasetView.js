@@ -1,6 +1,7 @@
 // Inside one dataset: its facts, its image series, and its folders one at a time.
 import React, { useEffect, useState } from 'react';
 import { displayPath, errorText, formatBytes, formatCount, formatDate, relativePath, styles } from './shared';
+import { helpFor } from '../help';
 
 const isId = v => v === null || (Number.isInteger(v) && v > 0);
 const isBigState = v => v && typeof v === 'object' && typeof v.q === 'string' && Number.isInteger(v.page) && v.page >= 0;
@@ -8,6 +9,7 @@ const isBigState = v => v && typeof v === 'object' && typeof v.q === 'string' &&
 function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
   const { api, usePageState, useSortedRows } = coreApi;
   const { SortHeader } = coreApi.ui;
+  const h = helpFor(coreApi, 'rawdata');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [dirId, setDirId] = usePageState(`mx.rawdata.dir:${datasetId}`, null, isId);
@@ -115,6 +117,7 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
       <div style={styles.toolbar}>
         <button type="button" style={styles.buttonPlain} onClick={onBack}>← All datasets</button>
         <strong style={{ fontSize: '15px' }}>{ds.visit}</strong>
+        {h.icon('dataset-page', 'Inside a dataset')}
         {ds.gone_at && <span style={styles.warn}>Gone since {formatDate(ds.gone_at)}</span>}
       </div>
       <div style={styles.facts}>
@@ -127,7 +130,7 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
         <span>Last scan</span><span>{formatDate(ds.last_scan_at)} {ds.scan_state !== 'ok' && <span style={ds.scan_state === 'error' ? styles.danger : undefined}>({ds.scan_state}{ds.scan_error ? `: ${ds.scan_error}` : ''})</span>}</span>
       </div>
       <label style={{ fontSize: '13px' }}>
-        <input type="checkbox" checked={showGone} onChange={e => setShowGone(e.target.checked)} /> Show gone files and folders
+        <input type="checkbox" checked={showGone} onChange={e => setShowGone(e.target.checked)} /> {h.tip('show_gone', 'Show gone files and folders', 'gone')}
       </label>
 
       <h4 style={styles.section}>
@@ -140,15 +143,15 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
           <table style={styles.table}>
             <thead style={styles.thead}>
               <tr>
-                <SortHeader table={series} column="folder" label="Folder" style={styles.th}>Folder</SortHeader>
-                <SortHeader table={series} column="prefix" label="Prefix" style={styles.th}>Prefix</SortHeader>
-                <SortHeader table={series} column="run" label="Run" style={styles.th}>Run</SortHeader>
-                <SortHeader table={series} column="format" label="Format" style={styles.th}>Format</SortHeader>
-                <SortHeader table={series} column="first" label="First image" style={styles.th}>First</SortHeader>
-                <SortHeader table={series} column="last" label="Last image" style={styles.th}>Last</SortHeader>
-                <SortHeader table={series} column="images" label="Images" style={styles.th}>Images</SortHeader>
-                <SortHeader table={series} column="size" label="Size" style={styles.th}>Size</SortHeader>
-                <SortHeader table={series} column="lastChange" label="Last change" style={styles.th}>Last change</SortHeader>
+                <SortHeader table={series} column="folder" label="Folder" style={styles.th}>{h.tip('folder', 'Folder', 'dataset-page')}</SortHeader>
+                <SortHeader table={series} column="prefix" label="Prefix" style={styles.th}>{h.tip('prefix', 'Prefix', 'dataset-page')}</SortHeader>
+                <SortHeader table={series} column="run" label="Run" style={styles.th}>{h.tip('run', 'Run', 'dataset-page')}</SortHeader>
+                <SortHeader table={series} column="format" label="Format" style={styles.th}>{h.tip('formats', 'Format', 'dataset-page')}</SortHeader>
+                <SortHeader table={series} column="first" label="First image" style={styles.th}>{h.tip('first_last', 'First', 'dataset-page')}</SortHeader>
+                <SortHeader table={series} column="last" label="Last image" style={styles.th}>{h.tip('first_last', 'Last', 'dataset-page')}</SortHeader>
+                <SortHeader table={series} column="images" label="Images" style={styles.th}>{h.tip('images', 'Images', 'dataset-page')}</SortHeader>
+                <SortHeader table={series} column="size" label="Size" style={styles.th}>{h.tip('size', 'Size', 'dataset-page')}</SortHeader>
+                <SortHeader table={series} column="lastChange" label="Last change" style={styles.th}>{h.tip('last_change', 'Last change', 'dataset-page')}</SortHeader>
               </tr>
             </thead>
             <tbody>
@@ -190,10 +193,10 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
                 <thead style={styles.thead}>
                   <tr>
                     <SortHeader table={subdirs} column="name" label="Folder" style={styles.th}>Folder</SortHeader>
-                    <SortHeader table={subdirs} column="files" label="Files" style={styles.th}>Files</SortHeader>
-                    <SortHeader table={subdirs} column="size" label="Size" style={styles.th}>Size</SortHeader>
-                    <SortHeader table={subdirs} column="lastChange" label="Last change" style={styles.th}>Last change</SortHeader>
-                    <SortHeader table={subdirs} column="state" label="State" style={styles.th}>State</SortHeader>
+                    <SortHeader table={subdirs} column="files" label="Files" style={styles.th}>{h.tip('files', 'Files', 'dataset-page')}</SortHeader>
+                    <SortHeader table={subdirs} column="size" label="Size" style={styles.th}>{h.tip('size', 'Size', 'dataset-page')}</SortHeader>
+                    <SortHeader table={subdirs} column="lastChange" label="Last change" style={styles.th}>{h.tip('last_change', 'Last change', 'dataset-page')}</SortHeader>
+                    <SortHeader table={subdirs} column="state" label="State" style={styles.th}>{h.tip('state', 'State', 'dataset-page')}</SortHeader>
                   </tr>
                 </thead>
                 <tbody>
@@ -229,11 +232,11 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
                 <thead style={styles.thead}>
                   <tr>
                     <SortHeader table={files} column="name" label="File" style={styles.th}>File</SortHeader>
-                    <SortHeader table={files} column="kind" label="Kind" style={styles.th}>Kind</SortHeader>
-                    <SortHeader table={files} column="format" label="Format" style={styles.th}>Format</SortHeader>
-                    <SortHeader table={files} column="size" label="Size" style={styles.th}>Size</SortHeader>
-                    <SortHeader table={files} column="mtime" label="Last change" style={styles.th}>Last change</SortHeader>
-                    <SortHeader table={files} column="state" label="State" style={styles.th}>State</SortHeader>
+                    <SortHeader table={files} column="kind" label="Kind" style={styles.th}>{h.tip('kind', 'Kind', 'dataset-page')}</SortHeader>
+                    <SortHeader table={files} column="format" label="Format" style={styles.th}>{h.tip('formats', 'Format', 'dataset-page')}</SortHeader>
+                    <SortHeader table={files} column="size" label="Size" style={styles.th}>{h.tip('size', 'Size', 'dataset-page')}</SortHeader>
+                    <SortHeader table={files} column="mtime" label="Last change" style={styles.th}>{h.tip('last_change', 'Last change', 'dataset-page')}</SortHeader>
+                    <SortHeader table={files} column="state" label="State" style={styles.th}>{h.tip('state', 'State', 'dataset-page')}</SortHeader>
                   </tr>
                 </thead>
                 <tbody>

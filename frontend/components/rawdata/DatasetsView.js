@@ -1,6 +1,7 @@
 // Every dataset (visit folder, e.g. lbNNNNN-NN) the scanner has recorded.
 import React, { useEffect, useMemo, useState } from 'react';
 import { errorText, formatBytes, formatCount, formatDate, styles } from './shared';
+import { helpFor } from '../help';
 
 const DEFAULT_FILTERS = { year: '', trip: '', q: '', showGone: false };
 const isFilters = v => v && typeof v === 'object' && typeof v.year === 'string' && typeof v.trip === 'string' && typeof v.q === 'string' && typeof v.showGone === 'boolean';
@@ -10,6 +11,7 @@ const STATE_LABELS = { ok: 'Scanned', incomplete: 'Incomplete', error: 'Error' }
 function DatasetsView({ coreApi, onOpen }) {
   const { api, usePageState, useSortedRows } = coreApi;
   const { SortHeader } = coreApi.ui;
+  const h = helpFor(coreApi, 'rawdata');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [filters, setFilters] = usePageState('mx.rawdata.datasets.filters', DEFAULT_FILTERS, isFilters);
@@ -68,7 +70,7 @@ function DatasetsView({ coreApi, onOpen }) {
         </select>
         <input style={styles.input} placeholder="Visit, BAG or path" aria-label="Filter datasets" value={filters.q} onChange={e => set({ q: e.target.value })} />
         <label style={{ fontSize: '13px' }}>
-          <input type="checkbox" checked={filters.showGone} onChange={e => set({ showGone: e.target.checked })} /> Show gone
+          <input type="checkbox" checked={filters.showGone} onChange={e => set({ showGone: e.target.checked })} /> {h.tip('show_gone', 'Show gone', 'gone')}
         </label>
         <span style={{ fontSize: '13px', ...styles.muted }}>{formatCount(shown.length)} of {formatCount(datasets.length)} datasets, {formatBytes(totalBytes)}</span>
       </div>
@@ -81,17 +83,17 @@ function DatasetsView({ coreApi, onOpen }) {
           <table style={styles.table}>
             <thead style={styles.thead}>
               <tr>
-                <SortHeader table={table} column="year" label="Year" style={styles.th}>Year</SortHeader>
-                <SortHeader table={table} column="trip" label="Trip" style={styles.th}>Trip</SortHeader>
-                <SortHeader table={table} column="visit" label="Visit" style={styles.th}>Visit</SortHeader>
-                <SortHeader table={table} column="files" label="Files" style={styles.th}>Files</SortHeader>
-                <SortHeader table={table} column="size" label="Size" style={styles.th}>Size</SortHeader>
-                <SortHeader table={table} column="series" label="Series" style={styles.th}>Series</SortHeader>
-                <SortHeader table={table} column="images" label="Images" style={styles.th}>Images</SortHeader>
-                <SortHeader table={table} column="formats" label="Formats" style={styles.th}>Formats</SortHeader>
-                <SortHeader table={table} column="lastChange" label="Last change" style={styles.th}>Last change</SortHeader>
-                <SortHeader table={table} column="lastScan" label="Last scan" style={styles.th}>Last scan</SortHeader>
-                <SortHeader table={table} column="state" label="State" style={styles.th}>State</SortHeader>
+                <SortHeader table={table} column="year" label="Year" style={styles.th}>{h.tip('year', 'Year', 'datasets')}</SortHeader>
+                <SortHeader table={table} column="trip" label="Trip" style={styles.th}>{h.tip('trip', 'Trip', 'datasets')}</SortHeader>
+                <SortHeader table={table} column="visit" label="Visit" style={styles.th}>{h.tip('visit', 'Visit', 'datasets')}</SortHeader>
+                <SortHeader table={table} column="files" label="Files" style={styles.th}>{h.tip('files', 'Files', 'datasets')}</SortHeader>
+                <SortHeader table={table} column="size" label="Size" style={styles.th}>{h.tip('size', 'Size', 'datasets')}</SortHeader>
+                <SortHeader table={table} column="series" label="Series" style={styles.th}>{h.tip('series', 'Series', 'datasets')}</SortHeader>
+                <SortHeader table={table} column="images" label="Images" style={styles.th}>{h.tip('images', 'Images', 'datasets')}</SortHeader>
+                <SortHeader table={table} column="formats" label="Formats" style={styles.th}>{h.tip('formats', 'Formats', 'datasets')}</SortHeader>
+                <SortHeader table={table} column="lastChange" label="Last change" style={styles.th}>{h.tip('last_change', 'Last change', 'datasets')}</SortHeader>
+                <SortHeader table={table} column="lastScan" label="Last scan" style={styles.th}>{h.tip('last_scan', 'Last scan', 'datasets')}</SortHeader>
+                <SortHeader table={table} column="state" label="State" style={styles.th}>{h.tip('state', 'State', 'datasets')}</SortHeader>
               </tr>
             </thead>
             <tbody>
