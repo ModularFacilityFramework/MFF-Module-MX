@@ -56,8 +56,10 @@ function RequestForm({ coreApi, projectId, onCreated }) {
   const screenChosen = screenId === OTHER ? Boolean(draft.screenText.trim()) : Boolean(screenId);
 
   return (
-    <form onSubmit={submit} aria-label="Ask for plates" style={{ border: '1px solid var(--line)', borderRadius: '4px', padding: '12px', margin: '0 0 16px' }}>
+    // The heading (with core's help button) stays outside the <form>, so that button can never send it.
+    <div style={{ border: '1px solid var(--line)', borderRadius: '4px', padding: '12px', margin: '0 0 16px' }}>
       <h4 style={{ margin: '0 0 10px', fontSize: '14px' }}>Ask for plates {h.icon('ask-for-plates', 'Ask for plates')}</h4>
+      <form onSubmit={submit} aria-label="Ask for plates">
       {!listed && <div style={styles.warn}>{options.error || 'CrystalEye\'s list of plate formats is not available.'} Type the plate format instead.</div>}
       {error && <div style={styles.error}>{error}</div>}
       <div style={{ ...styles.toolbar, alignItems: 'flex-start' }}>
@@ -90,7 +92,8 @@ function RequestForm({ coreApi, projectId, onCreated }) {
         <textarea style={{ ...styles.input, width: '100%', minHeight: '60px', boxSizing: 'border-box' }} aria-label="Notes" value={draft.notes} onChange={e => set({ notes: e.target.value })} />
       </label>
       <button type="submit" style={{ ...styles.button, marginTop: '8px' }} disabled={busy || !formatChosen || !screenChosen}>{busy ? 'Sending...' : 'Send request'}</button>
-    </form>
+      </form>
+    </div>
   );
 }
 
