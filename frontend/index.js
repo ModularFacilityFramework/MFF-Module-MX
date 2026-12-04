@@ -16,6 +16,11 @@
 // Keep registerMenuPage: other modules list their pages under MX's left-menu
 // entry with registerMenuPage's underModule (CrystalEye, core v0.1.240), and
 // lose their only place in the menu if this entry goes.
+// Child modules (core v0.1.283: crystaleye, guidamx, scouteum declare
+// "parent": "mx") show as sub-tabs on the page registered with hostsParts:
+// the /mx menu page only (core allows one hosting page per parent), so the
+// dashboard tab shows MX alone. MX's own content is the first sub-tab, and
+// MX works the same with no child installed.
 //
 // `position` below is NOT part of coreApi today - registerDashboardTab only
 // reads {key, label, component}, so this field is currently a no-op. It's
@@ -48,6 +53,7 @@ export function register(coreApi) {
     path: `/${manifest.id}`,
     component: () => <Dashboard coreApi={coreApi} />,
     icon: 'MX',
-    focus: true
+    focus: true,
+    hostsParts: true // core v0.1.283; an older core ignores it
   });
 }
