@@ -1,7 +1,7 @@
 // Every call MX makes to the CrystalEye module, in one place. CrystalEye owns
 // the plate-project link table; MX only asks it, through coreApi.callModule
-// in the name of the person in the request (a delegated call when MX lists
-// "crystaleye" in its manifest "requires").
+// in the name of the person in the request (a delegated call: MX lists
+// "crystaleye" in its manifest "optionalCalls", core 0.1.316+).
 //
 // Link routes (crystaleye 0.1.14, a195716; delegated calls from mx only):
 //   POST   /external/plate-links  { requestId, projectId, requesterUserId, plates: [{ barcode }] }
@@ -21,9 +21,12 @@
 //   -> { exists, plates: [{ barcode, rockmakerPlateId, format }], checkedAt }.
 // RockMaker ignores case but CrystalEye's link table does not, so MX links the
 // barcode as RockMaker spells it.
-// MX lists "crystaleye" in its manifest requires (CrystalEye requires only
-// "science", so there is no loop): /external routes accept only delegated
-// calls from mx.
+// CrystalEye is a child of MX ("parent": "mx"), so MX must not require it:
+// MX lists it in "optionalCalls" instead (core 0.1.316+), and works without it
+// (plates are saved, not linked; formats and screens are typed). /external
+// routes accept only delegated calls from mx. A missing CrystalEye answers
+// notInstalled: true (core 0.1.316+) or ok: false, status 0 (older core);
+// every !ok counts as "not linked".
 // Never throws.
 
 const MODULE = 'crystaleye';
@@ -37,6 +40,7 @@ function failure(result, fallback) {
   const data = result.data && typeof result.data === 'object' ? result.data : null;
   const said = data && (data.error || data.message);
   if (said) return typeof said === 'string' ? said : (said.message || fallback);
+  if (result.notInstalled) return 'CrystalEye is not installed here.';
   if (result.status === 404) return 'CrystalEye is not installed here, or you may not use it.';
   return result.error || fallback;
 }
