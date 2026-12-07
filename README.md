@@ -21,7 +21,7 @@ There is no local dev harness and no `npm run dev`: the module runs only inside 
 module.manifest.json    # id, label, version, tablePrefix, mountPath - single source of truth
 backend/                 # Express router + this module's own DB tables (backend/db/schema.sql)
 frontend/                # React components
-docs/                    # link to ../MFF-docs/docs, the shared documentation repo
+docs/                    # link to ../MFF-Module-Help-Documentation/docs, the shared documentation repo
 ```
 
 ## Page state persistence
