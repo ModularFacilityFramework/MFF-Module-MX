@@ -1,6 +1,8 @@
 # MFF-Module-MX
 
-MFF-core feature module `mx` (display name `MX`): macromolecular crystallography. Created from MFF-Module-template; it has no features of its own yet, only the template's placeholder Overview tab and the Page Access tab.
+MFF-core feature module `mx` (display name `MX`): macromolecular crystallography. Created from MFF-Module-template. Its tabs are Raw data and Register plate for imaging.
+
+Who sees which tab is decided by core's Access page only: the manifest's `pages`, checked with `coreApi.requirePage` / `coreApi.hasPage`. Administrators and developers always have every page. MX keeps no access setting, role list or table of its own.
 
 - Module id `mx`, table prefix `mx_`, mounted at `/mx`.
 - Everything the module needs from core comes through `coreApi` (`docs/MFF-Core_module-core-api.md`); it never imports from an mff-core checkout.

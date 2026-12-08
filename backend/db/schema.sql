@@ -8,26 +8,9 @@
 -- module's own dedicated database (mff_module_<id>) created for it at
 -- Install/Update time - see docs/coreApi.md's database section.
 
-CREATE TABLE IF NOT EXISTS mx_things (
-  id BIGINT AUTO_INCREMENT PRIMARY KEY,
-  name VARCHAR(255) NOT NULL,
-  owner_id BIGINT NOT NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_owner_id (owner_id)
-  -- No FK to setup_users(id) here on purpose: this file is imported into this
-  -- module's own dedicated database (see above), which has no setup_users
-  -- table at all - that table lives in core's own database.
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- Backs PageAccessTab.js / pageAccessRoutes.js: which roles can see which of
--- this module's own tabs. A row's presence means that role has access to
--- that page_key - no row for a page means nobody but staff (who bypass this
--- check entirely via checkRole in pageAccessRoutes.js) can see it.
-CREATE TABLE IF NOT EXISTS mx_page_access (
-  page_key VARCHAR(100) NOT NULL,
-  role VARCHAR(50) NOT NULL,
-  PRIMARY KEY (page_key, role)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+-- Removed tables (08/12/2026): mx_things (the template's example) and
+-- mx_page_access (MX's own Page Access tab). Page access is decided by core's
+-- Access page only. Never DROP here: on an existing install they stay, unused.
 
 -- ---------------------------------------------------------------------------
 -- Raw data (Raw data tab). Contract agreed with guida-mx: the scanner

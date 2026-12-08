@@ -8,29 +8,20 @@
 // come from - they're not invented, they match core's own Setup tab
 // (Preferences/File Upload) exactly, so this stays visually native.
 //
-// Add a new tab here for every real page/section this module grows -
-// OverviewTab is the one placeholder tab from the module template, PageAccessTab is a
-// genuinely reusable pattern (gate this module's own tabs by role), not
-// template filler - keep it as new tabs get added.
+// Who sees which tab is decided by core's Access page only (the manifest's
+// "pages"; administrators and developers always have every page). MX keeps no
+// access setting of its own: each tab asks its backend, whose routes check the
+// page with coreApi.requirePage and answer 403 when the user lacks it.
 import React, { useEffect, useState } from 'react';
 import manifest from '../../module.manifest.json';
-import OverviewTab from './OverviewTab';
-import PageAccessTab from './PageAccessTab';
 import RawDataTab from './rawdata/RawDataTab';
 import RegisterPlateTab from './plates/RegisterPlateTab';
 
-// 'page-access' is deliberately not in here - it's staff-only by the same
-// canManageUsers check that gates editing it in PageAccessTab.js, not
-// something the access list itself can grant/revoke.
-const TABS = [
-  { key: 'overview', label: 'Overview', component: OverviewTab }
-];
-
 // Every tab key a user could have saved as their selected tab. Passed to
 // usePageState as its `validate` list, so a saved value that is no longer a
-// real tab (a tab removed from this module later) silently becomes the
-// default instead of an error.
-const ALL_TAB_KEYS = [...TABS.map(t => t.key), 'rawdata', 'registerplate', 'page-access'];
+// real tab (such as the removed Overview and Page Access tabs) silently becomes
+// the default instead of an error.
+const ALL_TAB_KEYS = ['rawdata', 'registerplate'];
 
 // Sub-tabs follow core's tab rules (docs/MFF-Core_module-ui-guide.md, "Theme and
 // layout (core v0.1.275)"): theme variables, no hex colours, and no outer panel
@@ -58,33 +49,24 @@ function tabStyle(isActive) {
 const loadingStyle = { textAlign: 'center', padding: '20px' };
 
 function Dashboard({ coreApi }) {
-  const { api, useAuth, useRoles, usePageState } = coreApi;
-  const { userData } = useAuth();
-  const { canManageUsers, roles: userRoles } = useRoles(userData);
+  const { api, usePageState } = coreApi;
 
-  // PageAccessTab.js writes this same config - staff always see every tab
-  // (same as elsewhere in this module), everyone else only sees a tab once
-  // one of their roles has been explicitly granted it there.
-  const [access, setAccess] = useState(null);
   // The selected tab is remembered per user (survives leaving the page, a
   // reload and a logout) - see "usePageState" in docs/MFF-Core_module-core-api.md.
   // Key shape: <moduleId>.<page>.<what>. If the saved tab is no longer visible
   // to this user (access revoked), currentTab below falls back to the first
   // visible one without an error.
-  const [activeTab, setActiveTab] = usePageState(`${manifest.id}.dashboard.tab`, 'overview', ALL_TAB_KEYS);
+  const [activeTab, setActiveTab] = usePageState(`${manifest.id}.dashboard.tab`, 'rawdata', ALL_TAB_KEYS);
 
-  // The Raw data tab is gated by core's page access (manifest pages rawdata /
-  // rawdata_manage), not by the role table above: the backend answers 403
-  // when this user may not see it. false = hidden, else { canManage }.
+  // The Raw data tab: shown when core's page access allows it (pages rawdata /
+  // rawdata_manage); the backend answers 403 otherwise. false = hidden, else
+  // { canManage, folderPicker }.
   const [rawdata, setRawdata] = useState(null);
   // Register plate for imaging: shown when core's page access allows it
   // (pages registerplate / registerplate_staff); the backend answers 403 otherwise.
   const [plates, setPlates] = useState(null);
 
   useEffect(() => {
-    api.get('/mx/page-access')
-      .then(res => setAccess(res.data.access))
-      .catch(() => setAccess({}));
     api.get('/mx/rawdata/me')
       .then(res => setRawdata({ canManage: Boolean(res.data.canManage), folderPicker: Boolean(res.data.folderPicker) }))
       .catch(() => setRawdata(false));
@@ -93,14 +75,11 @@ function Dashboard({ coreApi }) {
       .catch(() => setPlates(false));
   }, [api]);
 
-  if (access === null || rawdata === null || plates === null) return <div style={loadingStyle}>Loading...</div>;
+  if (rawdata === null || plates === null) return <div style={loadingStyle}>Loading...</div>;
 
-  const visibleTabs = TABS.filter(
-    tab => canManageUsers || (access[tab.key] || []).some(role => userRoles.includes(role))
-  );
+  const visibleTabs = [];
   if (rawdata) visibleTabs.push({ key: 'rawdata', label: 'Raw data', component: RawDataTab });
   if (plates) visibleTabs.push({ key: 'registerplate', label: 'Register plate for imaging', component: RegisterPlateTab });
-  if (canManageUsers) visibleTabs.push({ key: 'page-access', label: 'Page Access', component: PageAccessTab });
 
   const currentTab = visibleTabs.find(t => t.key === activeTab) || visibleTabs[0];
   if (!currentTab) return <div style={loadingStyle}>You don't have access to any tab in this module.</div>;

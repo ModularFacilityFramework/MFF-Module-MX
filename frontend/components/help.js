@@ -1,6 +1,6 @@
 // User help (core v0.1.303): a "?" that opens a help page, and hover tips for
 // fields and column headings. The texts live in MFF-Module-Help-Documentation docs/help/mx/ (one page
-// per tab: rawdata, registerplate, page-access; tips in tips.md under the same
+// per tab: rawdata, registerplate; tips in tips.md under the same
 // names). An older core has neither component: icons then draw nothing and
 // tips show their label unchanged.
 import React from 'react';
