@@ -155,7 +155,7 @@ function RequestView({ coreApi, requestId, onBack, onMissing }) {
       <div style={styles.toolbar}>
         {staffAct && r.state === 'requested' && <button type="button" style={styles.button} onClick={() => act('accept', null, 'Accepted.')}>Accept</button>}
         {canCancel && (
-          <button type="button" style={styles.buttonPlain} onClick={() => { if (window.confirm(`Cancel plate request #${r.id}?`)) act('cancel', null, 'Cancelled.'); }}>Cancel request</button>
+          <button type="button" style={styles.buttonPlain} onClick={() => act('cancel', null, 'Cancelled.')}>Cancel request</button>
         )}
       </div>
       {staffAct && (r.state === 'requested' || r.state === 'accepted') && r.plates_set_up === 0 && (

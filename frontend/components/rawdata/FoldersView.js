@@ -130,15 +130,16 @@ function FoldersView({ coreApi, canManage, folderPicker }) {
       .finally(() => setBusy(false));
   }
 
+  // No "are you sure" (user's rule, 08/12/2026): the records are kept, so this is not a permanent delete.
   function remove(folder) {
-    const what = folder.role === 'exclude' ? `Stop excluding ${folder.path}?` : `Take ${folder.path} off the list? The scanner stops looking at it. Its records are kept and come back if it is added again.`;
-    if (!window.confirm(what)) return;
     setError('');
     setMessage('');
     api.delete(`/mx/rawdata/folders/${folder.id}`)
       .then(res => {
         const stop = res.data.scanStopped ? ' Its running scan was stopped.' : res.data.scanStopError ? ` Its running scan could not be stopped: ${res.data.scanStopError}` : '';
-        setMessage(`${folder.path} was taken off the list.${stop}`);
+        setMessage(folder.role === 'exclude'
+          ? `${folder.path} is no longer excluded.`
+          : `${folder.path} was taken off the list. Its records are kept and come back if it is added again.${stop}`);
         load();
       })
       .catch(err => setError(errorText(err)));
@@ -153,11 +154,10 @@ function FoldersView({ coreApi, canManage, folderPicker }) {
   }
 
   function stopScan(folder) {
-    if (!window.confirm(`Stop the scan of ${folder.path}? What it has recorded so far is kept; the folder is marked incomplete.`)) return;
     setError('');
     setMessage('');
     api.post(`/mx/rawdata/folders/${folder.id}/scan/cancel`)
-      .then(() => { setMessage(`The scan of ${folder.path} is being stopped.`); load(); })
+      .then(() => { setMessage(`The scan of ${folder.path} is being stopped. What it recorded so far is kept.`); load(); })
       .catch(err => { setError(`${folder.path}: ${errorText(err)}`); load(); });
   }
 
