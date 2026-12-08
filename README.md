@@ -2,7 +2,7 @@
 
 MFF-core feature module `mx` (display name `MX`): macromolecular crystallography. Created from MFF-Module-template. Its tabs are Raw data and Register plate for imaging.
 
-Who sees which tab is decided by core's Access page only: the manifest's `pages`, checked with `coreApi.requirePage` / `coreApi.hasPage`. Administrators and developers always have every page. MX keeps no access setting, role list or table of its own.
+Who sees which tab is decided by core's Access page only: the manifest's `pages`, checked with `coreApi.requirePage` / `coreApi.hasPage`. Administrators and developers always have every page. MX keeps no access setting, role list or table of its own. Each page is granted as none, read or write (`accessLevels`, core 0.1.328 or later): read lets a user look, write lets them change; `requirePage` asks write for anything but GET, in-route checks use `hasPage(user, key, { level: 'write' })`, and the screens hide edit controls when `coreApi.useModuleAccess('mx').canWrite(key)` is false. `rawdata_manage` and `registerplate_staff` are `admin` pages (none by default). On an older core every page held counts as write.
 
 - Module id `mx`, table prefix `mx_`, mounted at `/mx`.
 - Everything the module needs from core comes through `coreApi` (`docs/MFF-Core_module-core-api.md`); it never imports from an mff-core checkout.

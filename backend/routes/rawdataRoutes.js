@@ -260,10 +260,13 @@ module.exports = function buildRouter(coreApi) {
     }
   }
 
+  // Write on rawdata_manage (core v0.1.328 levels; an older core ignores the
+  // level and answers whether the page is held). The manage routes enforce the
+  // same through requirePage, which asks write for anything but GET.
   async function canManage(user) {
     if (user && user.backgroundBy) return false;
     if (typeof coreApi.hasPage !== 'function') return true;
-    return Boolean(await coreApi.hasPage(user, 'rawdata_manage'));
+    return Boolean(await coreApi.hasPage(user, 'rawdata_manage', { level: 'write' }));
   }
 
   // What this user may do in the tab.

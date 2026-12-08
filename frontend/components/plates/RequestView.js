@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { errorText, formatDate, styles } from '../rawdata/shared';
 import { STATE_LABELS, platesText, screenLabel } from './RequestsTable';
 import { helpFor } from '../help';
+import { useCanWrite } from '../access';
 
 const ACTION_LABELS = {
   requested: 'Asked for', accepted: 'Accepted', declined: 'Declined', cancelled: 'Cancelled', barcode: 'Barcode given',
@@ -71,6 +72,7 @@ function RequestView({ coreApi, requestId, onBack, onMissing }) {
   const { SortHeader } = coreApi.ui;
   const h = helpFor(coreApi, 'registerplate');
   const { userData: me } = coreApi.useAuth();
+  const canWrite = useCanWrite(coreApi);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -121,8 +123,12 @@ function RequestView({ coreApi, requestId, onBack, onMissing }) {
   if (!data) return error ? <div><button type="button" style={styles.buttonPlain} onClick={onBack}>← Back</button><div style={styles.error}>{error}</div></div> : <div style={styles.loading}>Loading...</div>;
   const r = data.request;
   const isStaff = data.isStaff;
+  // Staff with read only see the request; acting on it needs write on
+  // registerplate_staff (core v0.1.328), and cancelling one's own needs write.
+  const staffAct = Boolean(isStaff && data.staffCanAct !== false && canWrite('registerplate_staff'));
   const own = me && me.user && Number(me.user.id) === Number(r.requested_by);
-  const canCancel = (isStaff && (r.state === 'requested' || r.state === 'accepted')) || (own && r.state === 'requested');
+  const ownAct = own && (canWrite('registerplate') || canWrite('registerplate_staff'));
+  const canCancel = (staffAct && (r.state === 'requested' || r.state === 'accepted')) || (ownAct && r.state === 'requested');
 
   return (
     <div>
@@ -147,12 +153,12 @@ function RequestView({ coreApi, requestId, onBack, onMissing }) {
       </div>
 
       <div style={styles.toolbar}>
-        {isStaff && r.state === 'requested' && <button type="button" style={styles.button} onClick={() => act('accept', null, 'Accepted.')}>Accept</button>}
+        {staffAct && r.state === 'requested' && <button type="button" style={styles.button} onClick={() => act('accept', null, 'Accepted.')}>Accept</button>}
         {canCancel && (
           <button type="button" style={styles.buttonPlain} onClick={() => { if (window.confirm(`Cancel plate request #${r.id}?`)) act('cancel', null, 'Cancelled.'); }}>Cancel request</button>
         )}
       </div>
-      {isStaff && (r.state === 'requested' || r.state === 'accepted') && r.plates_set_up === 0 && (
+      {staffAct && (r.state === 'requested' || r.state === 'accepted') && r.plates_set_up === 0 && (
         <div style={styles.toolbar}>
           <input style={{ ...styles.input, minWidth: '320px' }} aria-label="Reason for declining" placeholder="Reason for declining" value={reason} onChange={e => setReason(e.target.value)} />
           <button type="button" style={styles.buttonDanger} disabled={!reason.trim()} onClick={() => { act('decline', { reason }, 'Declined.'); resetReason(); }}>Decline</button>
@@ -170,12 +176,12 @@ function RequestView({ coreApi, requestId, onBack, onMissing }) {
                   <SortHeader table={plates} column="barcode" label="Barcode" style={styles.th}>{h.tip('barcodes', 'Barcode', 'plate-request-page')}</SortHeader>
                   <SortHeader table={plates} column="link" label="CrystalEye" style={styles.th}>{h.tip('crystaleye', 'CrystalEye', 'plate-request-page')}</SortHeader>
                   <SortHeader table={plates} column="setUp" label="Set up" style={styles.th}>{h.tip('set_up_by', 'Set up by', 'plate-request-page')}</SortHeader>
-                  {isStaff && <th style={styles.th}>Barcode entry</th>}
+                  {staffAct && <th style={styles.th}>Barcode entry</th>}
                 </tr>
               </thead>
               <tbody>
                 {plates.rows.map(x => (
-                  <PlateRow key={x.n} coreApi={coreApi} request={r} plateNo={x.n} plate={x.plate} isStaff={isStaff} onChanged={changed} setError={setError} />
+                  <PlateRow key={x.n} coreApi={coreApi} request={r} plateNo={x.n} plate={x.plate} isStaff={staffAct} onChanged={changed} setError={setError} />
                 ))}
               </tbody>
             </table>
@@ -183,7 +189,7 @@ function RequestView({ coreApi, requestId, onBack, onMissing }) {
         </div>
       )}
 
-      {isStaff && (
+      {staffAct && (
         <div style={styles.toolbar}>
           <textarea style={{ ...styles.input, minWidth: '320px', minHeight: '40px' }} aria-label="Staff note" placeholder="Staff note" value={note === null ? (r.staff_note || '') : note} onChange={e => setNote(e.target.value)} />
           <button type="button" style={styles.buttonPlain} disabled={note === null} onClick={saveNote}>Save note</button>

@@ -53,10 +53,19 @@ module.exports = function buildRouter(coreApi) {
   const ask = [coreApi.authenticateToken, coreApi.requirePage(['registerplate', 'registerplate_staff']), refuseIndirect];
   const staff = [coreApi.authenticateToken, coreApi.requirePage('registerplate_staff'), refuseIndirect];
 
+  // Page levels (core v0.1.328): read lets staff see every request, write lets
+  // them act. requirePage asks write for anything but GET, so the staff routes
+  // need write; isStaff (read) only widens what can be seen. An older core
+  // ignores the level and answers whether the page is held.
   async function isStaff(user) {
     if (!user || user.backgroundBy) return false;
     if (typeof coreApi.hasPage !== 'function') return false;
     return Boolean(await coreApi.hasPage(user, 'registerplate_staff'));
+  }
+  async function hasWrite(user, pageKey) {
+    if (!user || user.backgroundBy) return false;
+    if (typeof coreApi.hasPage !== 'function') return pageKey === 'registerplate';
+    return Boolean(await coreApi.hasPage(user, pageKey, { level: 'write' }));
   }
 
   async function projectAccess(user, projectId) {
@@ -88,7 +97,8 @@ module.exports = function buildRouter(coreApi) {
   async function staffIds() {
     if (typeof coreApi.listPageUsers !== 'function') return [];
     try {
-      return (await coreApi.listPageUsers('registerplate_staff')).map(u => u.id);
+      // Only staff who can act (write, core v0.1.329; an older core ignores the level).
+      return (await coreApi.listPageUsers('registerplate_staff', { level: 'write' })).map(u => u.id);
     } catch (err) {
       return [];
     }
@@ -150,8 +160,9 @@ module.exports = function buildRouter(coreApi) {
   router.get('/plates/me', read, async (req, res) => {
     try {
       const staffUser = await isStaff(req.user);
-      const canAsk = !req.user.backgroundBy && (typeof coreApi.hasPage !== 'function' || Boolean(await coreApi.hasPage(req.user, 'registerplate')) || staffUser);
-      res.json({ canAsk, isStaff: staffUser, projects: Boolean(coreApi.projects && coreApi.projects.access) });
+      const staffAct = await hasWrite(req.user, 'registerplate_staff');
+      const canAsk = staffAct || await hasWrite(req.user, 'registerplate');
+      res.json({ canAsk, isStaff: staffUser, staffCanAct: staffAct, projects: Boolean(coreApi.projects && coreApi.projects.access) });
     } catch (err) {
       res.status(500).json({ error: 'Failed to check access', message: err.message });
     }
@@ -194,7 +205,8 @@ module.exports = function buildRouter(coreApi) {
     return res.json({
       request,
       events: events.map(e => ({ ...e, by_name: who[e.by_user] || null })),
-      isStaff: found.staffUser
+      isStaff: found.staffUser,
+      staffCanAct: found.staffUser && await hasWrite(req.user, 'registerplate_staff')
     });
   }));
 
@@ -245,7 +257,8 @@ module.exports = function buildRouter(coreApi) {
     if (!found.row) return res.status(404).json({ error: 'No such request.' });
     const r = found.row;
     const own = Number(r.requested_by) === Number(req.user.id);
-    if (!(found.staffUser && OPEN_STATES.includes(r.state)) && !(own && r.state === 'requested')) {
+    const staffAct = found.staffUser && await hasWrite(req.user, 'registerplate_staff');
+    if (!(staffAct && OPEN_STATES.includes(r.state)) && !(own && r.state === 'requested')) {
       return res.status(409).json({ error: r.state === 'requested' ? 'Only the person who asked, or staff, can cancel it.' : 'It can no longer be cancelled.' });
     }
     await conn.query("UPDATE mx_plate_requests SET state = 'cancelled', decided_by = ?, decided_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP() WHERE id = ?", [req.user.id, r.id]);

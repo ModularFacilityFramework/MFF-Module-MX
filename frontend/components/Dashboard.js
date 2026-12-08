@@ -16,6 +16,7 @@ import React, { useEffect, useState } from 'react';
 import manifest from '../../module.manifest.json';
 import RawDataTab from './rawdata/RawDataTab';
 import RegisterPlateTab from './plates/RegisterPlateTab';
+import { useCanWrite } from './access';
 
 // Every tab key a user could have saved as their selected tab. Passed to
 // usePageState as its `validate` list, so a saved value that is no longer a
@@ -50,6 +51,8 @@ const loadingStyle = { textAlign: 'center', padding: '20px' };
 
 function Dashboard({ coreApi }) {
   const { api, usePageState } = coreApi;
+  // Folder changes need write on rawdata_manage (core v0.1.328).
+  const canWrite = useCanWrite(coreApi);
 
   // The selected tab is remembered per user (survives leaving the page, a
   // reload and a logout) - see "usePageState" in docs/MFF-Core_module-core-api.md.
@@ -99,7 +102,7 @@ function Dashboard({ coreApi }) {
         ))}
       </div>
       <div>
-        <ActiveComponent coreApi={coreApi} canManage={Boolean(rawdata && rawdata.canManage)} folderPicker={Boolean(rawdata && rawdata.folderPicker)} />
+        <ActiveComponent coreApi={coreApi} canManage={Boolean(rawdata && rawdata.canManage && canWrite('rawdata_manage'))} folderPicker={Boolean(rawdata && rawdata.folderPicker)} />
       </div>
     </div>
   );

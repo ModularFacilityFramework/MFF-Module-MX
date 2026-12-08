@@ -7,6 +7,7 @@ import RequestForm from './RequestForm';
 import RequestView from './RequestView';
 import RequestsTable from './RequestsTable';
 import { helpFor } from '../help';
+import { useCanWrite } from '../access';
 
 const isId = v => v === null || (Number.isInteger(v) && v > 0);
 const STAFF_FILTERS = { state: 'open', q: '' };
@@ -67,6 +68,8 @@ function RegisterPlateTab({ coreApi }) {
   const [view, setView] = usePageState('mx.registerplate.view', 'project', ['project', 'staff']);
   const [openId, setOpenId] = usePageState('mx.registerplate.open', null, isId);
   const [reloadKey, setReloadKey] = useState(0);
+  // Asking needs write on registerplate or registerplate_staff (core v0.1.328).
+  const canWrite = useCanWrite(coreApi);
 
   useEffect(() => {
     api.get('/mx/plates/me').then(res => setMe(res.data)).catch(() => setMe({ canAsk: false, isStaff: false }));
@@ -103,7 +106,7 @@ function RegisterPlateTab({ coreApi }) {
         <ProjectTabs rememberAs="mx.registerplate" moduleId="mx">
           {selection => (!selection.ready || !selection.projectId ? null : (
             <div>
-              {me.canAsk && (
+              {me.canAsk && (canWrite('registerplate') || canWrite('registerplate_staff')) && (
                 <ProjectTask selection={selection} need="selected">
                   <RequestForm key={selection.projectId} coreApi={coreApi} projectId={selection.projectId} onCreated={id => setOpenId(id)} />
                 </ProjectTask>
