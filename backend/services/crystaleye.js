@@ -7,7 +7,6 @@
 //   POST   /external/plate-links  { requestId, projectId, requesterUserId, plates: [{ barcode }] }
 //          -> 200 { linked: [barcode], skipped: [{ barcode, reason, projectId }], itemsNotUpdated }
 //          403 requester cannot write the project, 404 cannot see it, 409 template or archived
-//   GET    /external/plate-links?requestId=  -> { links: [...] }
 //   DELETE /external/plate-links/<barcode>?requestId=
 // Lists (crystaleye 0.1.15, 2edf41b): GET /external/containers
 //   -> { containers: [{ id, name, rows, columns, drops }], listedAt } (plate formats)
@@ -114,13 +113,6 @@ module.exports = function crystaleye(coreApi) {
       const r = await call(req, 'DELETE', `/external/plate-links/${encodeURIComponent(barcode)}`, { params: { requestId: String(requestId) } });
       if (r.ok || r.status === 404) return { ok: true };
       return { ok: false, error: failure(r, 'CrystalEye did not answer.') };
-    },
-
-    // The links CrystalEye holds for a request. -> { ok, links, error }
-    async links(req, requestId) {
-      const r = await call(req, 'GET', '/external/plate-links', { params: { requestId: String(requestId) } });
-      if (!r.ok) return { ok: false, links: [], error: failure(r, 'CrystalEye did not answer.') };
-      return { ok: true, links: (r.data && Array.isArray(r.data.links)) ? r.data.links : [] };
     }
   };
 };

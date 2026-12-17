@@ -632,7 +632,5 @@ module.exports = function buildRouter(coreApi) {
   return router;
 };
 
-module.exports.normalizePath = normalizePath;
-module.exports.FOLDER_ROOT = FOLDER_ROOT;
 module.exports.isAtOrBelow = isAtOrBelow;
 module.exports.atOrBelowSql = atOrBelowSql;

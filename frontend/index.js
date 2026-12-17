@@ -21,14 +21,6 @@
 // the /mx menu page only (core allows one hosting page per parent), so the
 // dashboard tab shows MX alone. MX's own content is the first sub-tab, and
 // MX works the same with no child installed.
-//
-// `position` below is NOT part of coreApi today - registerDashboardTab only
-// reads {key, label, component}, so this field is currently a no-op. It's
-// left in as the shape of a pending core feature request (numeric ordering
-// for the Dashboard tab bar, WordPress-style magic numbers, so a module can
-// land e.g. right after the File Upload tab). Remove it if that request
-// gets dropped; update the value once core actually implements and
-// publishes real position numbers.
 import Dashboard from './components/Dashboard';
 import manifest from '../module.manifest.json';
 import { setCoreDates } from './components/rawdata/shared';
@@ -43,8 +35,7 @@ export function register(coreApi) {
     component: () => <Dashboard coreApi={coreApi} />,
     // Core v0.1.275: menu icon, and Focus mode for the big raw data tables (an older core ignores both).
     icon: 'MX',
-    focus: true,
-    position: 11 // placeholder - see comment above; real value depends on core's published numbers
+    focus: true
   });
 
   coreApi.registerMenuPage(manifest.id, {

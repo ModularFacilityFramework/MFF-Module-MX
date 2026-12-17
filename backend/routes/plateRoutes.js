@@ -19,7 +19,6 @@ const MAX_TEXT = 4000;
 // digit: a barcode goes into CrystalEye's URL path when a link is removed, so
 // "." or ".." must never be one.
 const BARCODE_RE = /^(?=.*[A-Za-z0-9])[A-Za-z0-9._-]{1,64}$/;
-const STATES = ['requested', 'accepted', 'set_up', 'declined', 'cancelled'];
 const OPEN_STATES = ['requested', 'accepted'];
 
 const utc = col => `DATE_FORMAT(${col}, '%Y-%m-%dT%H:%i:%sZ')`;
@@ -162,7 +161,7 @@ module.exports = function buildRouter(coreApi) {
       const staffUser = await isStaff(req.user);
       const staffAct = await hasWrite(req.user, 'registerplate_staff');
       const canAsk = staffAct || await hasWrite(req.user, 'registerplate');
-      res.json({ canAsk, isStaff: staffUser, staffCanAct: staffAct, projects: Boolean(coreApi.projects && coreApi.projects.access) });
+      res.json({ canAsk, isStaff: staffUser });
     } catch (err) {
       res.status(500).json({ error: 'Failed to check access', message: err.message });
     }
@@ -391,5 +390,3 @@ module.exports = function buildRouter(coreApi) {
 
   return router;
 };
-
-module.exports.STATES = STATES;
