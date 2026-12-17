@@ -6,12 +6,19 @@ const manifest = require('../module.manifest.json');
 const createModulePool = require('./config/database');
 const buildRawdataRouter = require('./routes/rawdataRoutes');
 const buildPlateRouter = require('./routes/plateRoutes');
+const registerDailyReport = require('./dailyReport');
 
 module.exports = function register(coreApi) {
   const moduleApi = { ...coreApi, pool: createModulePool(coreApi) };
   const router = express.Router();
   router.use(buildRawdataRouter(moduleApi));
   router.use(buildPlateRouter(moduleApi));
+  // MX's part of core's daily report; a fault here never stops the module.
+  try {
+    registerDailyReport(coreApi, moduleApi.pool);
+  } catch (err) {
+    console.error(`mx: daily report not registered: ${err.message}`);
+  }
   return {
     router,
     moduleId: manifest.id,
