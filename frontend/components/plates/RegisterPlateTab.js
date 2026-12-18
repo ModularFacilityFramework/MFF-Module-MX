@@ -12,6 +12,7 @@ import { useCanWrite } from '../access';
 const isId = v => v === null || (Number.isInteger(v) && v > 0);
 const STAFF_FILTERS = { state: 'open' };
 // Help page anchors for the two lists (docs/help/mx/registerplate.md).
+const VIEW_TABS = [{ key: 'project', label: 'By project' }, { key: 'staff', label: 'All requests (staff)' }];
 const LIST_HELP = { project: 'plate-requests', staff: 'plates-staff' };
 const isFilters = v => v && typeof v === 'object' && (v.state === 'open' || v.state === 'all');
 
@@ -109,9 +110,8 @@ function RegisterPlateTab({ coreApi }) {
         {' '}{h.icon('ask-for-plates', 'Register plate for imaging')}
       </p>
       {me.isStaff && (
-        <div className="mff-tabs mff-subtabs" role="tablist">
-          <button type="button" role="tab" aria-selected={currentView === 'project'} className="mff-tab" onClick={() => setView('project')}>By project</button>
-          <button type="button" role="tab" aria-selected={currentView === 'staff'} className="mff-tab" onClick={() => setView('staff')}>All requests (staff)</button>
+        <div className="mff-toolbar">
+          <coreApi.ui.Tabs subtabs tabs={VIEW_TABS} value={currentView} onChange={setView} label="Plate requests" />
           {h.icon(LIST_HELP[currentView], currentView === 'staff' ? 'All requests' : 'Your requests')}
         </div>
       )}

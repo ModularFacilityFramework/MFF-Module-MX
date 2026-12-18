@@ -3,7 +3,7 @@
 // core's own Dashboard content wrapper (registerDashboardTab case) or inside
 // the persistent shell (registerMenuPage case) - either way core already
 // applies the outer page padding/background, so this component starts
-// directly with its own tab bar (core's mff-tabs), no full-page wrapper of its own.
+// directly with its own tab bar (core's ui.Tabs), no full-page wrapper of its own.
 //
 // Who sees which tab is decided by core's Access page only (the manifest's
 // "pages"; administrators and developers always have every page). MX keeps no
@@ -62,20 +62,7 @@ function Dashboard({ coreApi }) {
 
   return (
     <div>
-      <div className="mff-tabs" role="tablist">
-        {visibleTabs.map(tab => (
-          <button
-            key={tab.key}
-            type="button"
-            role="tab"
-            aria-selected={tab.key === currentTab.key}
-            className="mff-tab"
-            onClick={() => setActiveTab(tab.key)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <coreApi.ui.Tabs tabs={visibleTabs.map(t => ({ key: t.key, label: t.label }))} value={currentTab.key} onChange={setActiveTab} label="MX" />
       <div>
         <ActiveComponent coreApi={coreApi} canManage={Boolean(rawdata && rawdata.canManage && canWrite('rawdata_manage'))} />
       </div>

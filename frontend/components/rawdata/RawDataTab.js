@@ -58,12 +58,8 @@ function RawDataTab({ coreApi, canManage }) {
   return (
     <div>
       <ScannerStatus coreApi={coreApi} />
-      <div className="mff-tabs mff-subtabs" role="tablist">
-        {VIEWS.map(v => (
-          <button key={v.key} type="button" role="tab" aria-selected={view === v.key} className="mff-tab" onClick={() => setView(v.key)}>
-            {v.label}
-          </button>
-        ))}
+      <div className="mff-toolbar">
+        <coreApi.ui.Tabs subtabs tabs={VIEWS} value={view} onChange={setView} label="Raw data" />
         {h.icon(VIEW_ANCHORS[view], VIEWS.find(v => v.key === view).label)}
       </div>
       {view === 'datasets' && (datasetId
