@@ -1,8 +1,7 @@
-// User help (core v0.1.303): a "?" that opens a help page, and hover tips for
+// User help: a "?" that opens a help page, and hover tips for
 // fields and column headings. The texts live in MFF-Module-Help-Documentation docs/help/mx/ (one page
 // per tab: rawdata, registerplate; tips in tips.md under the same
-// names). An older core has neither component: icons then draw nothing and
-// tips show their label unchanged.
+// names).
 import React from 'react';
 
 const MODULE = 'mx';
@@ -11,11 +10,9 @@ const MODULE = 'mx';
 //   icon(anchor, label)      a "?" opening page 'rawdata' at that anchor
 //   tip(key, label, anchor)  the label with the tip `key` from tips.md "## rawdata"
 export function helpFor(coreApi, page) {
-  const ui = (coreApi && coreApi.ui) || {};
-  const HelpIcon = ui.HelpIcon;
-  const HelpTip = ui.HelpTip;
+  const { HelpIcon, HelpTip } = coreApi.ui;
   return {
-    icon: (anchor, label) => (HelpIcon ? <HelpIcon module={MODULE} page={page} anchor={anchor} label={label} /> : null),
-    tip: (key, label, anchor) => (HelpTip ? <HelpTip module={MODULE} tab={page} tipKey={key} anchor={anchor}>{label}</HelpTip> : label)
+    icon: (anchor, label) => <HelpIcon module={MODULE} page={page} anchor={anchor} label={label} />,
+    tip: (key, label, anchor) => <HelpTip module={MODULE} tab={page} tipKey={key} anchor={anchor}>{label}</HelpTip>
   };
 }

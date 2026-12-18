@@ -1,6 +1,5 @@
 // A sortable table of plate requests (one project's, or all of them for staff).
 import React from 'react';
-import { styles } from '../rawdata/shared';
 import { helpFor } from '../help';
 
 export const STATE_LABELS = {
@@ -39,37 +38,37 @@ function RequestsTable({ coreApi, requests, rememberAs, showProject, onOpen }) {
   if (showProject) columns.project = r => `${r.project_number || ''} ${r.project_title || ''}`.trim();
   const table = useSortedRows(requests, columns, { rememberAs, defaultSort: { column: 'id', direction: 'desc' } });
 
-  if (!requests.length) return <p style={styles.hint}>No plate requests here yet.</p>;
+  if (!requests.length) return <p className="mff-hint">No plate requests here yet.</p>;
   return (
-    <div style={styles.wrapper}>
-      <table style={styles.table}>
-        <thead style={styles.thead}>
+    <div className="mff-table-wrap">
+      <table className="mff-table">
+        <thead>
           <tr>
-            <SortHeader table={table} column="id" label="Request" style={styles.th}>{h.tip('request', '#', 'plate-requests')}</SortHeader>
-            {showProject && <SortHeader table={table} column="project" label="Project" style={styles.th}>Project</SortHeader>}
-            <SortHeader table={table} column="asked" label="Asked on" style={styles.th}>{h.tip('asked_on', 'Asked on', 'plate-requests')}</SortHeader>
-            <SortHeader table={table} column="by" label="Asked by" style={styles.th}>{h.tip('asked_by', 'Asked by', 'plate-requests')}</SortHeader>
-            <SortHeader table={table} column="format" label="Plate format" style={styles.th}>{h.tip('format', 'Plate format', 'plate-requests')}</SortHeader>
-            <SortHeader table={table} column="screen" label="Screen" style={styles.th}>{h.tip('screen', 'Screen', 'plate-requests')}</SortHeader>
-            <SortHeader table={table} column="plates" label="Plates" style={styles.th}>{h.tip('plates', 'Plates', 'plate-requests')}</SortHeader>
-            <SortHeader table={table} column="barcodes" label="Barcodes" style={styles.th}>{h.tip('barcodes', 'Barcodes', 'plate-requests')}</SortHeader>
-            <SortHeader table={table} column="state" label="State" style={styles.th}>{h.tip('state', 'State', 'plate-requests')}</SortHeader>
-            <SortHeader table={table} column="changed" label="Last change" style={styles.th}>{h.tip('last_change', 'Last change', 'plate-requests')}</SortHeader>
+            <SortHeader table={table} column="id" label="Request">{h.tip('request', '#', 'plate-requests')}</SortHeader>
+            {showProject && <SortHeader table={table} column="project" label="Project">Project</SortHeader>}
+            <SortHeader table={table} column="asked" label="Asked on">{h.tip('asked_on', 'Asked on', 'plate-requests')}</SortHeader>
+            <SortHeader table={table} column="by" label="Asked by">{h.tip('asked_by', 'Asked by', 'plate-requests')}</SortHeader>
+            <SortHeader table={table} column="format" label="Plate format">{h.tip('format', 'Plate format', 'plate-requests')}</SortHeader>
+            <SortHeader table={table} column="screen" label="Screen">{h.tip('screen', 'Screen', 'plate-requests')}</SortHeader>
+            <SortHeader table={table} column="plates" label="Plates">{h.tip('plates', 'Plates', 'plate-requests')}</SortHeader>
+            <SortHeader table={table} column="barcodes" label="Barcodes">{h.tip('barcodes', 'Barcodes', 'plate-requests')}</SortHeader>
+            <SortHeader table={table} column="state" label="State">{h.tip('state', 'State', 'plate-requests')}</SortHeader>
+            <SortHeader table={table} column="changed" label="Last change">{h.tip('last_change', 'Last change', 'plate-requests')}</SortHeader>
           </tr>
         </thead>
         <tbody>
           {table.rows.map(r => (
             <tr key={r.id}>
-              <td style={styles.td}><button type="button" style={styles.link} onClick={() => onOpen(r.id)}>#{r.id}</button></td>
-              {showProject && <td style={styles.td}>{`${r.project_number || ''} ${r.project_title || ''}`.trim()}</td>}
-              <td style={styles.td}>{formatDateTime(r.requested_at, '')}</td>
-              <td style={styles.td}>{r.requested_by_name || ''}</td>
-              <td style={styles.td}>{r.format_name}</td>
-              <td style={styles.td}>{screenLabel(r)}{r.screen_other ? ' (other)' : ''}</td>
-              <td style={styles.td}>{platesText(r)}</td>
-              <td style={{ ...styles.td, wordBreak: 'break-all' }}>{r.plates.map(p => p.barcode).join(', ')}</td>
-              <td style={styles.td}>{STATE_LABELS[r.state] || r.state}</td>
-              <td style={styles.td}>{formatDateTime(r.updated_at, '')}</td>
+              <td><button type="button" className="mff-btn mff-btn-link" onClick={() => onOpen(r.id)}>#{r.id}</button></td>
+              {showProject && <td>{`${r.project_number || ''} ${r.project_title || ''}`.trim()}</td>}
+              <td>{formatDateTime(r.requested_at, '')}</td>
+              <td>{r.requested_by_name || ''}</td>
+              <td>{r.format_name}</td>
+              <td>{screenLabel(r)}{r.screen_other ? ' (other)' : ''}</td>
+              <td>{platesText(r)}</td>
+              <td style={{ wordBreak: 'break-all' }}>{r.plates.map(p => p.barcode).join(', ')}</td>
+              <td>{STATE_LABELS[r.state] || r.state}</td>
+              <td>{formatDateTime(r.updated_at, '')}</td>
             </tr>
           ))}
         </tbody>

@@ -6,7 +6,7 @@ import DatasetsView from './DatasetsView';
 import DatasetView from './DatasetView';
 import FoldersView from './FoldersView';
 import SearchView from './SearchView';
-import { asUtc, styles } from './shared';
+import { asUtc } from './shared';
 import { helpFor } from '../help';
 
 const VIEWS = [
@@ -28,7 +28,7 @@ function ScannerStatus({ coreApi }) {
   const h = helpFor(coreApi, 'rawdata');
   const byKey = Object.fromEntries(state.state.map(r => [r.k, r]));
   const beat = byKey['scanner.heartbeat'];
-  if (!beat) return <p style={styles.hint}>The scanner has not reported yet.</p>;
+  if (!beat) return <p className="mff-hint">The scanner has not reported yet.</p>;
   const beatText = asUtc(beat.v) || beat.updated_at;
   const beatAt = Date.parse(beatText);
   const stale = !Number.isFinite(beatAt) || Date.parse(state.now) - beatAt > HEARTBEAT_STALE_MS;
@@ -36,16 +36,16 @@ function ScannerStatus({ coreApi }) {
   const current = byKey['scan.current_path'] && byKey['scan.current_path'].v;
   const lastError = byKey['scan.last_error'] && byKey['scan.last_error'].v;
   return (
-    <p style={styles.hint}>
+    <p className="mff-hint">
       {h.tip('scanner', 'Scanner')} {stale ? `last seen ${formatDateTime(beatText, '')}` : 'running'}
       {running && !stale ? `, scanning ${current || 'a folder'}` : ''}
       {byKey['scanner.version'] && byKey['scanner.version'].v ? ` (version ${byKey['scanner.version'].v})` : ''}.
-      {lastError && <span style={styles.danger}> Last error: {lastError}</span>}
+      {lastError && <span className="mff-danger-text"> Last error: {lastError}</span>}
     </p>
   );
 }
 
-function RawDataTab({ coreApi, canManage, folderPicker }) {
+function RawDataTab({ coreApi, canManage }) {
   const { usePageState } = coreApi;
   const h = helpFor(coreApi, 'rawdata');
   const [view, setView] = usePageState('mx.rawdata.view', 'datasets', VIEWS.map(v => v.key));
@@ -58,9 +58,9 @@ function RawDataTab({ coreApi, canManage, folderPicker }) {
   return (
     <div>
       <ScannerStatus coreApi={coreApi} />
-      <div style={styles.subTabs} role="tablist">
+      <div className="mff-tabs mff-subtabs" role="tablist">
         {VIEWS.map(v => (
-          <button key={v.key} type="button" role="tab" aria-selected={view === v.key} style={styles.subTab(view === v.key)} onClick={() => setView(v.key)}>
+          <button key={v.key} type="button" role="tab" aria-selected={view === v.key} className="mff-tab" onClick={() => setView(v.key)}>
             {v.label}
           </button>
         ))}
@@ -70,7 +70,7 @@ function RawDataTab({ coreApi, canManage, folderPicker }) {
         ? <DatasetView key={datasetId} coreApi={coreApi} datasetId={datasetId} onBack={() => setDatasetId(null)} onMissing={missing} />
         : <DatasetsView coreApi={coreApi} onOpen={open} />)}
       {view === 'search' && <SearchView coreApi={coreApi} onOpenDataset={open} />}
-      {view === 'folders' && <FoldersView coreApi={coreApi} canManage={canManage} folderPicker={folderPicker} />}
+      {view === 'folders' && <FoldersView coreApi={coreApi} canManage={canManage} />}
     </div>
   );
 }

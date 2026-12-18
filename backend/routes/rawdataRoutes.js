@@ -4,7 +4,7 @@
 // Table contract: backend/db/schema.sql (agreed with guida-mx).
 //
 // Scans: Add folder and Rescan send guida-MX's "rawscan" task to Nucleo
-// through core's coreApi.nucleo (core 0.1.242+, manifest nucleoTasks); this
+// through core's coreApi.nucleo (manifest nucleoTasks); this
 // module never scans itself. One job per folder: the job key is
 // mx:folder:<id>, and core returns the folder's unfinished job instead of
 // starting a second one. Core keeps the jobs; the tab polls their state.
@@ -97,7 +97,6 @@ const SCAN_TASK = 'rawscan';
 const scanKey = id => `mx:folder:${id}`;
 
 const SCAN_REASONS = {
-  not_available: 'This MFF has no connection to Nucleo (core 0.1.242 or later is needed).',
   not_configured: 'Scanning through Nucleo is not set up on this server.',
   unreachable: 'Nucleo cannot be reached just now.',
   refused: 'Nucleo refused the request.',
@@ -105,7 +104,7 @@ const SCAN_REASONS = {
   invalid_params: 'Nucleo did not accept the request.',
   error: 'The request to Nucleo failed.'
 };
-// Answers of core's coreApi.serverFolders.check (core 0.1.244+).
+// Answers of core's coreApi.serverFolders.check.
 const FOLDER_CHECK = {
   invalid: 'This is not a folder that can be added.',
   not_found: 'This folder does not exist on the server.',
@@ -189,10 +188,8 @@ module.exports = function buildRouter(coreApi) {
     }
   }
 
-  const nucleoReady = () => Boolean(coreApi.nucleo && typeof coreApi.nucleo.submit === 'function');
-  // Core's shared server-folder browser (core 0.1.244+): lists /home as the
-  // MFF server sees it, never links or hidden folders.
-  const foldersReady = () => Boolean(coreApi.serverFolders && typeof coreApi.serverFolders.route === 'function' && typeof coreApi.serverFolders.check === 'function');
+  // Core's shared server-folder browser: lists /home as the MFF server sees
+  // it, never links or hidden folders.
 
   // Excluded places are never shown in the folder browser.
   async function excludedPaths() {
@@ -206,14 +203,11 @@ module.exports = function buildRouter(coreApi) {
     }
   }
 
-  if (foldersReady()) {
-    router.get('/rawdata/server-folders', coreApi.authenticateToken, refuseIndirect,
-      coreApi.serverFolders.route('rawdata_manage', { exclude: () => excludedPaths() }));
-  }
+  router.get('/rawdata/server-folders', coreApi.authenticateToken, refuseIndirect,
+    coreApi.serverFolders.route('rawdata_manage', { exclude: () => excludedPaths() }));
 
   // Never throws (core's helper does not either).
   async function requestScan(folder, user) {
-    if (!nucleoReady()) return { ok: false, reason: 'not_available' };
     try {
       return await coreApi.nucleo.submit({
         app: SCAN_APP, task: SCAN_TASK, params: { folder_id: folder.id },
@@ -235,7 +229,7 @@ module.exports = function buildRouter(coreApi) {
   // unfinished jobs Nucleo could not confirm are marked stale. A reply without
   // `jobs` (call refused, core failure) tells nothing: known is false.
   async function latestJobs(ids) {
-    if (!nucleoReady() || !ids.length) return { available: nucleoReady(), ok: nucleoReady(), known: true, jobs: {} };
+    if (!ids.length) return { ok: true, known: true, jobs: {} };
     let r;
     try {
       r = await coreApi.nucleo.latest(ids.map(scanKey));
@@ -245,7 +239,7 @@ module.exports = function buildRouter(coreApi) {
     const known = Boolean(r && r.jobs && typeof r.jobs === 'object');
     const jobs = known ? Object.fromEntries(Object.entries(r.jobs).filter(([, job]) => isJob(job))) : {};
     const ok = Boolean(r && r.ok);
-    return { available: true, ok, known, jobs, reason: ok ? null : (r && r.reason) || 'error', error: ok ? null : scanErrorText(r) };
+    return { ok, known, jobs, reason: ok ? null : (r && r.reason) || 'error', error: ok ? null : scanErrorText(r) };
   }
 
   async function cancelActive(folderId, user) {
@@ -260,19 +254,17 @@ module.exports = function buildRouter(coreApi) {
     }
   }
 
-  // Write on rawdata_manage (core v0.1.328 levels; an older core ignores the
-  // level and answers whether the page is held). The manage routes enforce the
-  // same through requirePage, which asks write for anything but GET.
+  // Write on rawdata_manage. The manage routes enforce the same through
+  // requirePage, which asks write for anything but GET.
   async function canManage(user) {
     if (user && user.backgroundBy) return false;
-    if (typeof coreApi.hasPage !== 'function') return true;
     return Boolean(await coreApi.hasPage(user, 'rawdata_manage', { level: 'write' }));
   }
 
   // What this user may do in the tab.
   router.get('/rawdata/me', read, async (req, res) => {
     try {
-      res.json({ canManage: await canManage(req.user), folderPicker: foldersReady() });
+      res.json({ canManage: await canManage(req.user) });
     } catch (err) {
       res.status(500).json({ error: 'Failed to check access', message: err.message });
     }
@@ -297,7 +289,7 @@ module.exports = function buildRouter(coreApi) {
     const jobUserIds = Object.values(latest.jobs).map(j => j.requestedBy).filter(id => id !== null && id !== undefined).map(Number);
     const ids = [...new Set([...rows.flatMap(r => [r.added_by, r.removed_by]), ...jobUserIds].filter(Boolean))];
     let names = {};
-    if (ids.length && typeof coreApi.listUsers === 'function') {
+    if (ids.length) {
       const users = await coreApi.listUsers();
       names = Object.fromEntries(users.filter(u => ids.includes(u.id)).map(u => [u.id, [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username]));
     }
@@ -317,9 +309,8 @@ module.exports = function buildRouter(coreApi) {
     res.json({
       folders,
       scanning: {
-        available: latest.available,
         stale: folders.some(f => f.job && f.job.stale),
-        error: latest.available ? latest.error : SCAN_REASONS.not_available
+        error: latest.error
       }
     });
   }));
@@ -340,7 +331,7 @@ module.exports = function buildRouter(coreApi) {
     // A folder to scan must be a real folder on the server: core checks it
     // (no links, nothing hidden or excluded) and gives the path to store.
     // Exclusions stay typed paths, since they may point inside an archive.
-    if (role === 'scan' && foldersReady()) {
+    if (role === 'scan') {
       const checked = await coreApi.serverFolders.check(path, { exclude: await excludedPaths() });
       if (!checked || !checked.ok) {
         const reason = (checked && checked.reason) || 'error';
@@ -426,7 +417,7 @@ module.exports = function buildRouter(coreApi) {
     if (!folder) return res.status(404).json({ error: 'No such scanned folder on the list.' });
     const answer = scanAnswer(await requestScan(folder, req.user));
     if (answer.ok) return res.json(answer);
-    const status = answer.reason === 'not_available' || answer.reason === 'not_configured' || answer.reason === 'unreachable' ? 503 : 502;
+    const status = answer.reason === 'not_configured' || answer.reason === 'unreachable' ? 503 : 502;
     return res.status(status).json(answer);
   }));
 
@@ -435,7 +426,6 @@ module.exports = function buildRouter(coreApi) {
     const id = toInt(req.params.id, 0);
     const [folder] = await conn.query("SELECT id FROM mx_added_folders WHERE id = ? AND role = 'scan'", [id]);
     if (!folder) return res.status(404).json({ error: 'No such scanned folder on the list.' });
-    if (!nucleoReady()) return res.status(503).json({ error: SCAN_REASONS.not_available });
     const result = await cancelActive(id, req.user);
     if (!result) return res.status(409).json({ error: 'No scan is running for this folder.' });
     if (!result.ok) return res.status(502).json({ error: scanErrorText(result) });

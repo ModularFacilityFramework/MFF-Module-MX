@@ -1,7 +1,7 @@
 // Every call MX makes to the CrystalEye module, in one place. CrystalEye owns
 // the plate-project link table; MX only asks it, through coreApi.callModule
 // in the name of the person in the request (a delegated call: MX lists
-// "crystaleye" in its manifest "optionalCalls", core 0.1.316+).
+// "crystaleye" in its manifest "optionalCalls").
 //
 // Link routes (crystaleye 0.1.14, a195716; delegated calls from mx only):
 //   POST   /external/plate-links  { requestId, projectId, requesterUserId, plates: [{ barcode }] }
@@ -21,11 +21,10 @@
 // RockMaker ignores case but CrystalEye's link table does not, so MX links the
 // barcode as RockMaker spells it.
 // CrystalEye is a child of MX ("parent": "mx"), so MX must not require it:
-// MX lists it in "optionalCalls" instead (core 0.1.316+), and works without it
+// MX lists it in "optionalCalls" instead, and works without it
 // (plates are saved, not linked; formats and screens are typed). /external
 // routes accept only delegated calls from mx. A missing CrystalEye answers
-// notInstalled: true (core 0.1.316+) or ok: false, status 0 (older core);
-// every !ok counts as "not linked".
+// notInstalled: true; every !ok counts as "not linked".
 // Never throws.
 
 const MODULE = 'crystaleye';
@@ -45,10 +44,7 @@ function failure(result, fallback) {
 }
 
 module.exports = function crystaleye(coreApi) {
-  const available = () => typeof coreApi.callModule === 'function';
-
   async function call(req, method, path, opts) {
-    if (!available()) return { ok: false, error: 'This MFF cannot call other modules.' };
     try {
       return await coreApi.callModule(req.headers.authorization, MODULE, method, path, opts || {});
     } catch (err) {

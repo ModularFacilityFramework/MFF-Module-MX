@@ -2,7 +2,7 @@
 // Managers add, remove and exclude here, and start or stop scans: Add folder
 // and Rescan ask Nucleo (through MX's backend and core) to run guida-MX's scan.
 import React, { useCallback, useEffect, useState } from 'react';
-import { SCAN_STATE_LABELS, errorText, styles } from './shared';
+import { SCAN_STATE_LABELS, errorText } from './shared';
 import { helpFor } from '../help';
 
 const POLL_MS = 5000;
@@ -17,16 +17,16 @@ function jobLabel(job) {
 
 function JobCell({ coreApi, job, unknown }) {
   const { formatDateTime } = coreApi.dates;
-  if (!job) return <span style={styles.muted}>{unknown ? 'Not known just now' : 'No scan asked yet'}</span>;
+  if (!job) return <span className="mff-muted">{unknown ? 'Not known just now' : 'No scan asked yet'}</span>;
   const when = job.finished ? job.finishedAt : job.startedAt || job.createdAt;
   return (
     <div>
       <strong style={{ color: job.state === 'failed' ? 'var(--danger)' : job.finished ? 'var(--ink)' : 'var(--status-ok)' }}>{jobLabel(job)}</strong>
-      {when && <span style={styles.muted}> {formatDateTime(when, '')}</span>}
-      {job.requestedById !== null && <div style={{ fontSize: '12px', ...styles.muted }}>asked by {job.requestedBy || `user ${job.requestedById}`}</div>}
-      {!job.finished && job.progress && job.progress.message && <div style={{ fontSize: '12px', ...styles.muted, wordBreak: 'break-all' }}>{job.progress.message}</div>}
-      {job.error && <div style={{ fontSize: '12px', ...styles.danger }}>{job.error}</div>}
-      {job.stale && <div style={{ fontSize: '12px', ...styles.muted, fontStyle: 'italic' }}>last known state</div>}
+      {when && <span className="mff-muted"> {formatDateTime(when, '')}</span>}
+      {job.requestedById !== null && <div className="mff-muted" style={{ fontSize: '12px' }}>asked by {job.requestedBy || `user ${job.requestedById}`}</div>}
+      {!job.finished && job.progress && job.progress.message && <div className="mff-muted" style={{ fontSize: '12px', wordBreak: 'break-all' }}>{job.progress.message}</div>}
+      {job.error && <div className="mff-danger-text" style={{ fontSize: '12px' }}>{job.error}</div>}
+      {job.stale && <div className="mff-muted" style={{ fontSize: '12px', fontStyle: 'italic' }}>last known state</div>}
     </div>
   );
 }
@@ -40,17 +40,15 @@ function scanMessage(scan) {
 const EMPTY_DRAFT = { path: '', role: 'scan', note: '' };
 const isDraft = v => v && typeof v === 'object' && typeof v.path === 'string' && (v.role === 'scan' || v.role === 'exclude');
 
-function FoldersView({ coreApi, canManage, folderPicker }) {
+function FoldersView({ coreApi, canManage }) {
   const { api, usePageState, useSortedRows } = coreApi;
   const { SortHeader, ServerFolderPicker } = coreApi.ui;
   const { formatDateTime } = coreApi.dates;
   const h = helpFor(coreApi, 'rawdata');
-  // Core's server-folder browser (core 0.1.244+): Add folder picks a folder
-  // inside /home instead of typing it. Without it, the path is typed.
-  const pickerReady = Boolean(folderPicker && ServerFolderPicker);
+  // Core's server-folder browser: Add folder picks a folder inside /home.
   const [adding, setAdding] = usePageState('mx.rawdata.folders.adding', false, v => typeof v === 'boolean');
   const [folders, setFolders] = useState(null);
-  const [scanning, setScanning] = useState({ available: true });
+  const [scanning, setScanning] = useState({});
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -67,7 +65,7 @@ function FoldersView({ coreApi, canManage, folderPicker }) {
           const before = prev && prev.find(p => p.id === f.id && p.job);
           return before ? { ...f, job: { ...before.job, stale: !before.job.finished }, jobUnknown: false } : f;
         }));
-        setScanning(res.data.scanning || { available: false });
+        setScanning(res.data.scanning || {});
         setError('');
       })
       .catch(err => setError(errorText(err)));
@@ -122,7 +120,7 @@ function FoldersView({ coreApi, canManage, folderPicker }) {
     setBusy(true);
     setError('');
     setMessage('');
-    api.post('/mx/rawdata/folders', pickerReady ? { ...draft, role: 'exclude' } : draft)
+    api.post('/mx/rawdata/folders', { ...draft, role: 'exclude' })
       .then(res => {
         setMessage(addedMessage(res.data));
         resetDraft();
@@ -163,39 +161,37 @@ function FoldersView({ coreApi, canManage, folderPicker }) {
       .catch(err => { setError(`${folder.path}: ${errorText(err)}`); load(); });
   }
 
-  if (folders === null && !error) return <div style={styles.loading}>Loading...</div>;
+  if (folders === null && !error) return <div className="mff-loading">Loading...</div>;
 
   return (
     <div>
-      <p style={styles.hint}>
+      <p className="mff-hint">
         The scanner (guida-MX, run by Nucleo) looks at the scanned folders and never at excluded places. It only reads; nothing is
         written in the data folders. Adding a folder asks for a scan of it; Rescan asks again (one scan per folder at a time). The scan must be able
         to read the folder on the machine where it runs; if it may not, the reason is shown. Expected layout: year (a folder or an archive), trip (such as dls), then the visit folder (such as lbNNNNN-NN).
       </p>
-      {error && <div style={styles.error}>{error}</div>}
-      {message && <div style={styles.warn}>{message}</div>}
-      {!scanning.available && <div style={styles.warn}>Scans cannot be started from here: {scanning.error}</div>}
-      {scanning.available && scanning.error && (
-        <div style={styles.warn}>Scan states could not be read: {scanning.error}{scanning.stale ? ' Unfinished scans show their last known state.' : ''}</div>
+      {error && <div className="mff-error">{error}</div>}
+      {message && <div className="mff-warning">{message}</div>}
+      {scanning.error && (
+        <div className="mff-warning">Scan states could not be read: {scanning.error}{scanning.stale ? ' Unfinished scans show their last known state.' : ''}</div>
       )}
 
-      {canManage && pickerReady && (
+      {canManage && (
         <div>
-          <div style={styles.toolbar}>
-            <button type="button" style={styles.button} onClick={() => setAdding(true)}>Add folder…</button>
-            <span style={styles.hint}>Choose a folder inside /home on the MFF server.</span>
+          <div className="mff-toolbar">
+            <button type="button" className="mff-btn mff-btn-primary" onClick={() => setAdding(true)}>Add folder…</button>
+            <span className="mff-hint">Choose a folder inside /home on the MFF server.</span>
             {h.icon('folders', 'Folders')}
           </div>
-          <form onSubmit={add} style={styles.toolbar} aria-label="Exclude a place">
-            <input
-              style={{ ...styles.input, minWidth: '320px', flex: '1 1 320px' }}
+          <form onSubmit={add} className="mff-toolbar" aria-label="Exclude a place">
+            <input className="mff-input" style={{ minWidth: '320px', flex: '1 1 320px' }}
               placeholder="A place inside /home never to scan (may be inside an archive)"
               aria-label="Place to exclude"
               value={draft.path}
               onChange={e => setDraft({ ...draft, path: e.target.value })}
             />
-            <input style={styles.input} placeholder="Note (optional)" aria-label="Note" value={draft.note} onChange={e => setDraft({ ...draft, note: e.target.value })} />
-            <button type="submit" style={styles.buttonPlain} disabled={busy || !draft.path.trim()}>{busy ? 'Excluding...' : 'Exclude'}</button>
+            <input className="mff-input" placeholder="Note (optional)" aria-label="Note" value={draft.note} onChange={e => setDraft({ ...draft, note: e.target.value })} />
+            <button type="submit" className="mff-btn" disabled={busy || !draft.path.trim()}>{busy ? 'Excluding...' : 'Exclude'}</button>
           </form>
           {adding && (
             <ServerFolderPicker
@@ -209,62 +205,44 @@ function FoldersView({ coreApi, canManage, folderPicker }) {
         </div>
       )}
 
-      {canManage && !pickerReady && (
-        <form onSubmit={add} style={styles.toolbar} aria-label="Add a folder">
-          <input
-            style={{ ...styles.input, minWidth: '320px', flex: '1 1 320px' }}
-            placeholder="/home/... (a folder inside /home)"
-            aria-label="Folder path"
-            value={draft.path}
-            onChange={e => setDraft({ ...draft, path: e.target.value })}
-          />
-          <select style={styles.input} aria-label="Scan or exclude" value={draft.role} onChange={e => setDraft({ ...draft, role: e.target.value })}>
-            <option value="scan">Scan this folder</option>
-            <option value="exclude">Exclude this place</option>
-          </select>
-          <input style={styles.input} placeholder="Note (optional)" aria-label="Note" value={draft.note} onChange={e => setDraft({ ...draft, note: e.target.value })} />
-          <button type="submit" style={styles.button} disabled={busy || !draft.path.trim()}>{busy ? 'Adding...' : draft.role === 'exclude' ? 'Exclude' : 'Add folder'}</button>
-        </form>
-      )}
-
       {active.rows.length === 0 ? (
-        <p style={styles.hint}>No folders yet.{canManage ? ' Add the folder that holds the MX data above.' : ''}</p>
+        <p className="mff-hint">No folders yet.{canManage ? ' Add the folder that holds the MX data above.' : ''}</p>
       ) : (
-        <div style={styles.wrapper}>
-          <table style={styles.table}>
-            <thead style={styles.thead}>
+        <div className="mff-table-wrap">
+          <table className="mff-table">
+            <thead>
               <tr>
-                <SortHeader table={active} column="path" label="Path" style={styles.th}>{h.tip('path', 'Path', 'folders')}</SortHeader>
-                <SortHeader table={active} column="role" label="Kind" style={styles.th}>{h.tip('folder_kind', 'Kind', 'folders')}</SortHeader>
-                <SortHeader table={active} column="state" label="Scan state" style={styles.th}>{h.tip('scan_state', 'Scan state', 'folders')}</SortHeader>
-                <SortHeader table={active} column="lastScan" label="Last scan" style={styles.th}>{h.tip('last_scan', 'Last scan', 'folders')}</SortHeader>
-                <SortHeader table={active} column="job" label="Scan job" style={styles.th}>{h.tip('scan_job', 'Scan job', 'folders')}</SortHeader>
-                <SortHeader table={active} column="added" label="Added" style={styles.th}>{h.tip('added', 'Added', 'folders')}</SortHeader>
-                <SortHeader table={active} column="addedBy" label="Added by" style={styles.th}>{h.tip('added_by', 'Added by', 'folders')}</SortHeader>
-                <SortHeader table={active} column="note" label="Note" style={styles.th}>{h.tip('note', 'Note', 'folders')}</SortHeader>
-                {canManage && <th style={styles.th}>Actions</th>}
+                <SortHeader table={active} column="path" label="Path">{h.tip('path', 'Path', 'folders')}</SortHeader>
+                <SortHeader table={active} column="role" label="Kind">{h.tip('folder_kind', 'Kind', 'folders')}</SortHeader>
+                <SortHeader table={active} column="state" label="Scan state">{h.tip('scan_state', 'Scan state', 'folders')}</SortHeader>
+                <SortHeader table={active} column="lastScan" label="Last scan">{h.tip('last_scan', 'Last scan', 'folders')}</SortHeader>
+                <SortHeader table={active} column="job" label="Scan job">{h.tip('scan_job', 'Scan job', 'folders')}</SortHeader>
+                <SortHeader table={active} column="added" label="Added">{h.tip('added', 'Added', 'folders')}</SortHeader>
+                <SortHeader table={active} column="addedBy" label="Added by">{h.tip('added_by', 'Added by', 'folders')}</SortHeader>
+                <SortHeader table={active} column="note" label="Note">{h.tip('note', 'Note', 'folders')}</SortHeader>
+                {canManage && <th>Actions</th>}
               </tr>
             </thead>
             <tbody>
               {active.rows.map(f => (
                 <tr key={f.id}>
-                  <td style={{ ...styles.td, wordBreak: 'break-all' }}>{f.path}</td>
-                  <td style={styles.td}>{f.role === 'exclude' ? 'Excluded' : 'Scanned'}</td>
-                  <td style={styles.td}>
+                  <td style={{ wordBreak: 'break-all' }}>{f.path}</td>
+                  <td>{f.role === 'exclude' ? 'Excluded' : 'Scanned'}</td>
+                  <td>
                     {f.role === 'exclude' ? '' : SCAN_STATE_LABELS[f.scan_state] || f.scan_state}
-                    {f.scan_error && <div style={{ ...styles.danger, fontSize: '12px' }}>{f.scan_error}</div>}
+                    {f.scan_error && <div className="mff-danger-text" style={{ fontSize: '12px' }}>{f.scan_error}</div>}
                   </td>
-                  <td style={styles.td}>{f.role === 'exclude' ? '' : formatDateTime(f.scan_finished_at, '')}</td>
-                  <td style={styles.td}>{f.role === 'exclude' ? '' : <JobCell coreApi={coreApi} job={f.job} unknown={f.jobUnknown} />}</td>
-                  <td style={styles.td}>{formatDateTime(f.added_at, '')}</td>
-                  <td style={styles.td}>{f.added_by_name || ''}</td>
-                  <td style={styles.td}>{f.note || ''}</td>
+                  <td>{f.role === 'exclude' ? '' : formatDateTime(f.scan_finished_at, '')}</td>
+                  <td>{f.role === 'exclude' ? '' : <JobCell coreApi={coreApi} job={f.job} unknown={f.jobUnknown} />}</td>
+                  <td>{formatDateTime(f.added_at, '')}</td>
+                  <td>{f.added_by_name || ''}</td>
+                  <td>{f.note || ''}</td>
                   {canManage && (
-                    <td style={{ ...styles.td, whiteSpace: 'nowrap' }}>
+                    <td style={{ whiteSpace: 'nowrap' }}>
                       {f.role === 'scan' && (f.job && !f.job.finished
-                        ? <button type="button" style={{ ...styles.buttonPlain, marginRight: '6px' }} onClick={() => stopScan(f)}>Stop scan</button>
-                        : <button type="button" style={{ ...styles.button, marginRight: '6px' }} disabled={!scanning.available} onClick={() => rescan(f)}>Rescan</button>)}
-                      <button type="button" style={styles.buttonDanger} onClick={() => remove(f)}>{f.role === 'exclude' ? 'Stop excluding' : 'Remove'}</button>
+                        ? <button type="button" className="mff-btn" style={{ marginRight: '6px' }} onClick={() => stopScan(f)}>Stop scan</button>
+                        : <button type="button" className="mff-btn mff-btn-primary" style={{ marginRight: '6px' }} onClick={() => rescan(f)}>Rescan</button>)}
+                      <button type="button" className="mff-btn mff-btn-danger mff-btn-small" onClick={() => remove(f)}>{f.role === 'exclude' ? 'Stop excluding' : 'Remove'}</button>
                     </td>
                   )}
                 </tr>
@@ -276,27 +254,27 @@ function FoldersView({ coreApi, canManage, folderPicker }) {
 
       {removed.rows.length > 0 && (
         <div>
-          <button type="button" style={styles.link} onClick={() => setShowRemoved(!showRemoved)} aria-expanded={showRemoved}>
+          <button type="button" className="mff-btn mff-btn-link" onClick={() => setShowRemoved(!showRemoved)} aria-expanded={showRemoved}>
             {showRemoved ? '▾' : '▸'} Removed from the list ({removed.rows.length})
           </button>
           {showRemoved && (
-            <div style={{ ...styles.wrapper, marginTop: '8px' }}>
-              <table style={styles.table}>
-                <thead style={styles.thead}>
+            <div className="mff-table-wrap" style={{ marginTop: '8px' }}>
+              <table className="mff-table">
+                <thead>
                   <tr>
-                    <SortHeader table={removed} column="path" label="Path" style={styles.th}>{h.tip('path', 'Path', 'folders')}</SortHeader>
-                    <SortHeader table={removed} column="role" label="Kind" style={styles.th}>{h.tip('folder_kind', 'Kind', 'folders')}</SortHeader>
-                    <SortHeader table={removed} column="removed" label="Removed" style={styles.th}>Removed</SortHeader>
-                    <SortHeader table={removed} column="removedBy" label="Removed by" style={styles.th}>Removed by</SortHeader>
+                    <SortHeader table={removed} column="path" label="Path">{h.tip('path', 'Path', 'folders')}</SortHeader>
+                    <SortHeader table={removed} column="role" label="Kind">{h.tip('folder_kind', 'Kind', 'folders')}</SortHeader>
+                    <SortHeader table={removed} column="removed" label="Removed">Removed</SortHeader>
+                    <SortHeader table={removed} column="removedBy" label="Removed by">Removed by</SortHeader>
                   </tr>
                 </thead>
                 <tbody>
                   {removed.rows.map(f => (
                     <tr key={f.id}>
-                      <td style={{ ...styles.td, wordBreak: 'break-all' }}>{f.path}</td>
-                      <td style={styles.td}>{f.role === 'exclude' ? 'Excluded' : 'Scanned'}</td>
-                      <td style={styles.td}>{formatDateTime(f.removed_at, '')}</td>
-                      <td style={styles.td}>{f.removed_by_name || ''}</td>
+                      <td style={{ wordBreak: 'break-all' }}>{f.path}</td>
+                      <td>{f.role === 'exclude' ? 'Excluded' : 'Scanned'}</td>
+                      <td>{formatDateTime(f.removed_at, '')}</td>
+                      <td>{f.removed_by_name || ''}</td>
                     </tr>
                   ))}
                 </tbody>

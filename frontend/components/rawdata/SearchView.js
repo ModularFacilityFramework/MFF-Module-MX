@@ -1,6 +1,6 @@
 // Search every recorded file by part of its name (or its visit), kind and year.
 import React, { useEffect, useState } from 'react';
-import { displayPath, errorText, formatBytes, formatCount, styles } from './shared';
+import { displayPath, errorText, formatBytes, formatCount } from './shared';
 import { helpFor } from '../help';
 
 const DEFAULT_SEARCH = { q: '', kind: '', year: '', includeGone: false, page: 0, ran: false };
@@ -59,59 +59,59 @@ function SearchView({ coreApi, onOpenDataset }) {
 
   return (
     <div>
-      <form onSubmit={run} style={styles.toolbar} aria-label="Search files">
-        <input style={{ ...styles.input, minWidth: '240px' }} placeholder="Part of a file name or visit" aria-label="Name" value={search.q} onChange={e => set({ q: e.target.value })} />
-        <select style={styles.input} aria-label="Kind" value={kinds.includes(search.kind) ? search.kind : ''} onChange={e => set({ kind: e.target.value })}>
+      <form onSubmit={run} className="mff-toolbar" aria-label="Search files">
+        <input className="mff-input" style={{ minWidth: '240px' }} placeholder="Part of a file name or visit" aria-label="Name" value={search.q} onChange={e => set({ q: e.target.value })} />
+        <select className="mff-input" aria-label="Kind" value={kinds.includes(search.kind) ? search.kind : ''} onChange={e => set({ kind: e.target.value })}>
           <option value="">Any kind</option>
           {kinds.map(k => <option key={k} value={k}>{k}</option>)}
         </select>
-        <input style={{ ...styles.input, width: '80px' }} placeholder="Year" aria-label="Year" inputMode="numeric" value={search.year} onChange={e => set({ year: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
-        <label style={{ fontSize: '13px' }}>
+        <input className="mff-input" style={{ width: '80px' }} placeholder="Year" aria-label="Year" inputMode="numeric" value={search.year} onChange={e => set({ year: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
+        <label className="mff-check">
           <input type="checkbox" checked={search.includeGone} onChange={e => set({ includeGone: e.target.checked })} /> {h.tip('include_gone', 'Include gone', 'gone')}
         </label>
-        <button type="submit" style={styles.button} disabled={busy}>{busy ? 'Searching...' : 'Search'}</button>
+        <button type="submit" className="mff-btn mff-btn-primary" disabled={busy}>{busy ? 'Searching...' : 'Search'}</button>
       </form>
-      {error && <div style={styles.error}>{error}</div>}
+      {error && <div className="mff-error">{error}</div>}
 
       {result && (
         <div>
-          <div style={styles.toolbar}>
+          <div className="mff-toolbar">
             <span style={{ fontSize: '13px' }}>
               {result.capped ? `More than ${formatCount(result.count)}` : formatCount(result.count)} files found
               {result.count > result.pageSize && `, ${formatCount(result.pageSize)} per page (sorting applies to this page)`}.
             </span>
             {result.pages > 1 && (
               <span>
-                <button type="button" style={styles.buttonPlain} disabled={result.page <= 0} onClick={() => set({ page: result.page - 1 })}>← Previous</button>
+                <button type="button" className="mff-btn" disabled={result.page <= 0} onClick={() => set({ page: result.page - 1 })}>← Previous</button>
                 <span style={{ fontSize: '13px', margin: '0 8px' }}>Page {result.page + 1} of {formatCount(result.pages)}</span>
-                <button type="button" style={styles.buttonPlain} disabled={result.page + 1 >= result.pages} onClick={() => set({ page: result.page + 1 })}>Next →</button>
+                <button type="button" className="mff-btn" disabled={result.page + 1 >= result.pages} onClick={() => set({ page: result.page + 1 })}>Next →</button>
               </span>
             )}
           </div>
           {table.rows.length > 0 && (
-            <div style={styles.wrapper}>
-              <table style={styles.table}>
-                <thead style={styles.thead}>
+            <div className="mff-table-wrap">
+              <table className="mff-table">
+                <thead>
                   <tr>
-                    <SortHeader table={table} column="name" label="File" style={styles.th}>File</SortHeader>
-                    <SortHeader table={table} column="visit" label="Dataset" style={styles.th}>{h.tip('dataset', 'Dataset', 'search-files')}</SortHeader>
-                    <SortHeader table={table} column="folder" label="Folder" style={styles.th}>{h.tip('folder', 'Folder', 'search-files')}</SortHeader>
-                    <SortHeader table={table} column="kind" label="Kind" style={styles.th}>{h.tip('kind', 'Kind', 'search-files')}</SortHeader>
-                    <SortHeader table={table} column="size" label="Size" style={styles.th}>{h.tip('size', 'Size', 'search-files')}</SortHeader>
-                    <SortHeader table={table} column="mtime" label="Last change" style={styles.th}>{h.tip('last_change', 'Last change', 'search-files')}</SortHeader>
+                    <SortHeader table={table} column="name" label="File">File</SortHeader>
+                    <SortHeader table={table} column="visit" label="Dataset">{h.tip('dataset', 'Dataset', 'search-files')}</SortHeader>
+                    <SortHeader table={table} column="folder" label="Folder">{h.tip('folder', 'Folder', 'search-files')}</SortHeader>
+                    <SortHeader table={table} column="kind" label="Kind">{h.tip('kind', 'Kind', 'search-files')}</SortHeader>
+                    <SortHeader table={table} column="size" label="Size">{h.tip('size', 'Size', 'search-files')}</SortHeader>
+                    <SortHeader table={table} column="mtime" label="Last change">{h.tip('last_change', 'Last change', 'search-files')}</SortHeader>
                   </tr>
                 </thead>
                 <tbody>
                   {table.rows.map(f => (
-                    <tr key={f.id} style={f.gone_at ? styles.goneRow : undefined}>
-                      <td style={{ ...styles.td, wordBreak: 'break-all' }}>{f.name}</td>
-                      <td style={styles.td}>
-                        {f.dataset_id ? <button type="button" style={styles.link} onClick={() => onOpenDataset(f.dataset_id)}>{f.visit}</button> : ''}
+                    <tr key={f.id} className={f.gone_at ? 'mff-row-off' : undefined}>
+                      <td style={{ wordBreak: 'break-all' }}>{f.name}</td>
+                      <td>
+                        {f.dataset_id ? <button type="button" className="mff-btn mff-btn-link" onClick={() => onOpenDataset(f.dataset_id)}>{f.visit}</button> : ''}
                       </td>
-                      <td style={{ ...styles.td, wordBreak: 'break-all' }}>{displayPath(f.path, f.member_path)}</td>
-                      <td style={styles.td}>{f.kind}</td>
-                      <td style={styles.tdNum}>{formatBytes(f.size)}</td>
-                      <td style={styles.td}>{formatDateTime(f.mtime, '')}</td>
+                      <td style={{ wordBreak: 'break-all' }}>{displayPath(f.path, f.member_path)}</td>
+                      <td>{f.kind}</td>
+                      <td className="mff-num">{formatBytes(f.size)}</td>
+                      <td>{formatDateTime(f.mtime, '')}</td>
                     </tr>
                   ))}
                 </tbody>

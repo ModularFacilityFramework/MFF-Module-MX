@@ -12,8 +12,6 @@ const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 const list = parts => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]);
 
 module.exports = function registerDailyReport(coreApi, pool) {
-  if (!coreApi.registerDailyReport) return;
-
   async function count(sql, params) {
     const [row] = await pool.query(sql, params);
     return Number(row.n);

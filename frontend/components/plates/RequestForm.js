@@ -2,7 +2,7 @@
 // CrystalEye's lists; a screen can also be typed ("other / optimisation").
 // The unsent form is kept per user and project.
 import React, { useEffect, useState } from 'react';
-import { errorText, styles } from '../rawdata/shared';
+import { errorText } from '../rawdata/shared';
 import { helpFor } from '../help';
 
 const MAX_PLATES = 24;
@@ -51,47 +51,47 @@ function RequestForm({ coreApi, projectId, onCreated }) {
       .finally(() => setBusy(false));
   }
 
-  if (!options) return <div style={styles.loading}>Loading...</div>;
+  if (!options) return <div className="mff-loading">Loading...</div>;
   const formatChosen = listed ? Boolean(formatId) : Boolean(draft.formatText.trim());
   const screenChosen = screenId === OTHER ? Boolean(draft.screenText.trim()) : Boolean(screenId);
 
   return (
     // The heading (with core's help button) stays outside the <form>, so that button can never send it.
-    <div style={{ border: '1px solid var(--line)', borderRadius: '4px', padding: '12px', margin: '0 0 16px' }}>
-      <h4 style={{ margin: '0 0 10px', fontSize: '14px' }}>Ask for plates {h.icon('ask-for-plates', 'Ask for plates')}</h4>
+    <div className="mff-box" style={{ margin: '0 0 16px' }}>
+      <div className="mff-box-head"><h4 className="mff-box-title">Ask for plates {h.icon('ask-for-plates', 'Ask for plates')}</h4></div>
       <form onSubmit={submit} aria-label="Ask for plates">
-      {!listed && <div style={styles.warn}>{options.error || 'CrystalEye\'s list of plate formats is not available.'} Type the plate format instead.</div>}
-      {error && <div style={styles.error}>{error}</div>}
-      <div style={{ ...styles.toolbar, alignItems: 'flex-start' }}>
+      {!listed && <div className="mff-warning">{options.error || 'CrystalEye\'s list of plate formats is not available.'} Type the plate format instead.</div>}
+      {error && <div className="mff-error">{error}</div>}
+      <div className="mff-toolbar" style={{ alignItems: 'flex-start' }}>
         <label style={{ fontSize: '13px' }}>{h.tip('format', 'Plate format', 'ask-for-plates')}<br />
           {listed ? (
-            <select style={styles.input} aria-label="Plate format" value={formatId} onChange={e => set({ formatId: e.target.value })}>
+            <select className="mff-input" aria-label="Plate format" value={formatId} onChange={e => set({ formatId: e.target.value })}>
               <option value="">Choose...</option>
               {formats.map(f => <option key={f.id} value={String(f.id)}>{f.name}</option>)}
             </select>
           ) : (
-            <input style={styles.input} aria-label="Plate format" placeholder="e.g. 2 Drop MRC" value={draft.formatText} onChange={e => set({ formatText: e.target.value })} />
+            <input className="mff-input" aria-label="Plate format" placeholder="e.g. 2 Drop MRC" value={draft.formatText} onChange={e => set({ formatText: e.target.value })} />
           )}
         </label>
         <label style={{ fontSize: '13px' }}>{h.tip('screen', 'Screen', 'ask-for-plates')}<br />
-          <select style={styles.input} aria-label="Screen" value={screenId} onChange={e => set({ screenId: e.target.value })}>
+          <select className="mff-input" aria-label="Screen" value={screenId} onChange={e => set({ screenId: e.target.value })}>
             {screens.length > 0 && <option value="">Choose...</option>}
             {screens.map(s => <option key={s.id} value={String(s.id)}>{s.folder ? `${s.name} (${s.folder})` : s.name}</option>)}
             <option value={OTHER}>Other / optimisation (type it)</option>
           </select>
           {screenId === OTHER && (
-            <input style={{ ...styles.input, display: 'block', marginTop: '4px', minWidth: '260px' }} aria-label="Screen (other / optimisation)" placeholder="Describe the screen" value={draft.screenText} onChange={e => set({ screenText: e.target.value })} />
+            <input className="mff-input" style={{ display: 'block', marginTop: '4px', minWidth: '260px' }} aria-label="Screen (other / optimisation)" placeholder="Describe the screen" value={draft.screenText} onChange={e => set({ screenText: e.target.value })} />
           )}
         </label>
         <label style={{ fontSize: '13px' }}>{h.tip('plates', 'Plates', 'ask-for-plates')}<br />
-          <input style={{ ...styles.input, width: '70px' }} aria-label="Number of plates" type="number" min="1" max={MAX_PLATES} value={draft.plates}
+          <input className="mff-input" style={{ width: '70px' }} aria-label="Number of plates" type="number" min="1" max={MAX_PLATES} value={draft.plates}
             onChange={e => set({ plates: Math.max(1, Math.min(MAX_PLATES, Number.parseInt(e.target.value, 10) || 1)) })} />
         </label>
       </div>
       <label style={{ fontSize: '13px', display: 'block' }}>{h.tip('notes', 'Notes (protein, concentration, drop ratio, wishes)', 'ask-for-plates')}<br />
-        <textarea style={{ ...styles.input, width: '100%', minHeight: '60px', boxSizing: 'border-box' }} aria-label="Notes" value={draft.notes} onChange={e => set({ notes: e.target.value })} />
+        <textarea className="mff-input" style={{ width: '100%', minHeight: '60px', boxSizing: 'border-box' }} aria-label="Notes" value={draft.notes} onChange={e => set({ notes: e.target.value })} />
       </label>
-      <button type="submit" style={{ ...styles.button, marginTop: '8px' }} disabled={busy || !formatChosen || !screenChosen}>{busy ? 'Sending...' : 'Send request'}</button>
+      <button type="submit" className="mff-btn mff-btn-primary" style={{ marginTop: '8px' }} disabled={busy || !formatChosen || !screenChosen}>{busy ? 'Sending...' : 'Send request'}</button>
       </form>
     </div>
   );

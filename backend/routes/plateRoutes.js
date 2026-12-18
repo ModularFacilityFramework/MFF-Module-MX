@@ -52,23 +52,19 @@ module.exports = function buildRouter(coreApi) {
   const ask = [coreApi.authenticateToken, coreApi.requirePage(['registerplate', 'registerplate_staff']), refuseIndirect];
   const staff = [coreApi.authenticateToken, coreApi.requirePage('registerplate_staff'), refuseIndirect];
 
-  // Page levels (core v0.1.328): read lets staff see every request, write lets
-  // them act. requirePage asks write for anything but GET, so the staff routes
-  // need write; isStaff (read) only widens what can be seen. An older core
-  // ignores the level and answers whether the page is held.
+  // Page levels: read lets staff see every request, write lets them act.
+  // requirePage asks write for anything but GET, so the staff routes need
+  // write; isStaff (read) only widens what can be seen.
   async function isStaff(user) {
     if (!user || user.backgroundBy) return false;
-    if (typeof coreApi.hasPage !== 'function') return false;
     return Boolean(await coreApi.hasPage(user, 'registerplate_staff'));
   }
   async function hasWrite(user, pageKey) {
     if (!user || user.backgroundBy) return false;
-    if (typeof coreApi.hasPage !== 'function') return pageKey === 'registerplate';
     return Boolean(await coreApi.hasPage(user, pageKey, { level: 'write' }));
   }
 
   async function projectAccess(user, projectId) {
-    if (!coreApi.projects || typeof coreApi.projects.access !== 'function') return { ok: false, can_read: false, can_write: false, project: null };
     try {
       return (await coreApi.projects.access(user, projectId)) || { ok: false };
     } catch (err) {
@@ -78,14 +74,14 @@ module.exports = function buildRouter(coreApi) {
 
   async function names(ids) {
     const wanted = [...new Set(ids.filter(id => id !== null && id !== undefined).map(Number))];
-    if (!wanted.length || typeof coreApi.listUsers !== 'function') return {};
+    if (!wanted.length) return {};
     const users = await coreApi.listUsers();
     return Object.fromEntries(users.filter(u => wanted.includes(u.id))
       .map(u => [u.id, [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username]));
   }
 
   async function notify(userIds, message) {
-    if (typeof coreApi.notify !== 'function' || !userIds.length) return;
+    if (!userIds.length) return;
     try {
       await coreApi.notify(userIds, message);
     } catch (err) {
@@ -94,9 +90,8 @@ module.exports = function buildRouter(coreApi) {
   }
 
   async function staffIds() {
-    if (typeof coreApi.listPageUsers !== 'function') return [];
     try {
-      // Only staff who can act (write, core v0.1.329; an older core ignores the level).
+      // Only staff who can act (write).
       return (await coreApi.listPageUsers('registerplate_staff', { level: 'write' })).map(u => u.id);
     } catch (err) {
       return [];
