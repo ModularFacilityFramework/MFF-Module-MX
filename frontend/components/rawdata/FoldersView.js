@@ -42,11 +42,13 @@ const isDraft = v => v && typeof v === 'object' && typeof v.path === 'string' &&
 
 function FoldersView({ coreApi, canManage }) {
   const { api, usePageState, useSortedRows } = coreApi;
-  const { SortHeader, ServerFolderPicker } = coreApi.ui;
+  const { SortHeader, ServerFolderPicker, Dialog } = coreApi.ui;
   const { formatDateTime } = coreApi.dates;
   const h = helpFor(coreApi, 'rawdata');
   // Core's server-folder browser: Add folder picks a folder inside /home.
   const [adding, setAdding] = usePageState('mx.rawdata.folders.adding', false, v => typeof v === 'boolean');
+  const [excluding, setExcluding] = usePageState('mx.rawdata.folders.excluding', false, v => typeof v === 'boolean');
+  const [text, setText] = usePageState('mx.rawdata.folders.q', '', v => typeof v === 'string');
   const [folders, setFolders] = useState(null);
   const [scanning, setScanning] = useState({});
   const [error, setError] = useState('');
@@ -91,7 +93,9 @@ function FoldersView({ coreApi, canManage }) {
     addedBy: r => r.added_by_name,
     note: r => r.note
   };
-  const active = useSortedRows(all.filter(r => r.enabled), columns, { rememberAs: 'mx.rawdata.folders.table' });
+  const q = text.trim().toLowerCase();
+  const found = r => !q || [r.path, r.note, r.added_by_name].some(v => v && String(v).toLowerCase().includes(q));
+  const active = useSortedRows(all.filter(r => r.enabled && found(r)), columns, { rememberAs: 'mx.rawdata.folders.table' });
   const removed = useSortedRows(all.filter(r => !r.enabled), {
     path: r => r.path,
     role: r => (r.role === 'exclude' ? 'Excluded' : 'Scanned'),
@@ -124,6 +128,7 @@ function FoldersView({ coreApi, canManage }) {
       .then(res => {
         setMessage(addedMessage(res.data));
         resetDraft();
+        setExcluding(false);
         load();
       })
       .catch(err => setError(errorText(err)))
@@ -180,19 +185,27 @@ function FoldersView({ coreApi, canManage }) {
         <div>
           <div className="mff-toolbar">
             <button type="button" className="mff-btn mff-btn-primary" onClick={() => setAdding(true)}>Add folder…</button>
+            <button type="button" className="mff-btn" onClick={() => setExcluding(true)}>Exclude a place…</button>
             <span className="mff-hint">Choose a folder inside /home on the MFF server.</span>
             {h.icon('folders', 'Folders')}
           </div>
-          <form onSubmit={add} className="mff-toolbar" aria-label="Exclude a place">
-            <input className="mff-input" style={{ minWidth: '320px', flex: '1 1 320px' }}
-              placeholder="A place inside /home never to scan (may be inside an archive)"
-              aria-label="Place to exclude"
-              value={draft.path}
-              onChange={e => setDraft({ ...draft, path: e.target.value })}
-            />
-            <input className="mff-input" placeholder="Note (optional)" aria-label="Note" value={draft.note} onChange={e => setDraft({ ...draft, note: e.target.value })} />
-            <button type="submit" className="mff-btn" disabled={busy || !draft.path.trim()}>{busy ? 'Excluding...' : 'Exclude'}</button>
-          </form>
+          {excluding && (
+            <Dialog title="Exclude a place" onClose={() => setExcluding(false)} width={560}
+              actions={[
+                <button key="cancel" type="button" className="mff-btn" onClick={() => setExcluding(false)}>Cancel</button>,
+                <button key="exclude" type="submit" form="mx-exclude-place" className="mff-btn mff-btn-primary" disabled={busy || !draft.path.trim()}>{busy ? 'Excluding...' : 'Exclude'}</button>
+              ]}>
+              <form id="mx-exclude-place" onSubmit={add} aria-label="Exclude a place">
+                <p className="mff-hint">A place inside /home that is never scanned (it may be inside an archive).</p>
+                <div className="mff-field">
+                  <input className="mff-input mff-input-block" placeholder="Place to exclude" aria-label="Place to exclude" value={draft.path} onChange={e => setDraft({ ...draft, path: e.target.value })} />
+                </div>
+                <div className="mff-field">
+                  <input className="mff-input mff-input-block" placeholder="Note (optional)" aria-label="Note" value={draft.note} onChange={e => setDraft({ ...draft, note: e.target.value })} />
+                </div>
+              </form>
+            </Dialog>
+          )}
           {adding && (
             <ServerFolderPicker
               endpoint="/mx/rawdata/server-folders"
@@ -205,8 +218,13 @@ function FoldersView({ coreApi, canManage }) {
         </div>
       )}
 
+      {all.some(r => r.enabled) && (
+        <div className="mff-toolbar">
+          <input className="mff-input" type="search" aria-label="Search folders" placeholder="Search folders: path, note, person..." value={text} onChange={e => setText(e.target.value)} />
+        </div>
+      )}
       {active.rows.length === 0 ? (
-        <p className="mff-hint">No folders yet.{canManage ? ' Add the folder that holds the MX data above.' : ''}</p>
+        <p className="mff-hint">{all.some(r => r.enabled) ? 'No folder matches.' : `No folders yet.${canManage ? ' Add the folder that holds the MX data above.' : ''}`}</p>
       ) : (
         <div className="mff-table-wrap">
           <table className="mff-table">

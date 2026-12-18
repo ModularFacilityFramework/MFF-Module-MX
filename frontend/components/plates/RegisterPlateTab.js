@@ -13,12 +13,16 @@ const isId = v => v === null || (Number.isInteger(v) && v > 0);
 const STAFF_FILTERS = { state: 'open', q: '' };
 // Help page anchors for the two lists (docs/help/mx/registerplate.md).
 const LIST_HELP = { project: 'plate-requests', staff: 'plates-staff' };
+const isText = v => typeof v === 'string';
+const matches = (r, q) => !q || [r.id, r.project_number, r.project_title, r.requested_by_name, r.format_name, r.screen_name, r.screen_folder,
+  ...r.plates.map(p => p.barcode)].some(v => v !== null && v !== undefined && String(v).toLowerCase().includes(q));
 const isFilters = v => v && typeof v === 'object' && (v.state === 'open' || v.state === 'all') && typeof v.q === 'string';
 
 function ProjectRequests({ coreApi, projectId, onOpen }) {
-  const { api } = coreApi;
+  const { api, usePageState } = coreApi;
   const [requests, setRequests] = useState(null);
   const [error, setError] = useState('');
+  const [text, setText] = usePageState('mx.registerplate.project.q', '', isText);
   const load = useCallback(() => {
     api.get('/mx/plates/requests', { params: { projectId } })
       .then(res => { setRequests(res.data.requests); setError(''); })
@@ -27,7 +31,26 @@ function ProjectRequests({ coreApi, projectId, onOpen }) {
   useEffect(load, [load]);
   if (error) return <div className="mff-error">{error}</div>;
   if (!requests) return <div className="mff-loading">Loading...</div>;
-  return <RequestsTable coreApi={coreApi} requests={requests} rememberAs="mx.registerplate.projectTable" onOpen={onOpen} />;
+  const q = text.trim().toLowerCase();
+  return (
+    <div>
+      <div className="mff-toolbar">
+        <input className="mff-input" type="search" aria-label="Search requests" placeholder="Search requests: person, barcode, screen..." value={text} onChange={e => setText(e.target.value)} />
+      </div>
+      <RequestsTable coreApi={coreApi} requests={requests.filter(r => matches(r, q))} rememberAs="mx.registerplate.projectTable" onOpen={onOpen} />
+    </div>
+  );
+}
+
+// The "Ask for plates" button above the list; the form opens in a dialog over the page.
+function AskForPlates({ coreApi, projectId, onCreated }) {
+  const [open, setOpen] = coreApi.usePageState(`mx.registerplate.askOpen:${projectId}`, false, v => typeof v === 'boolean');
+  return (
+    <div className="mff-toolbar">
+      <button type="button" className="mff-btn mff-btn-primary" onClick={() => setOpen(true)}>Ask for plates…</button>
+      {open && <RequestForm coreApi={coreApi} projectId={projectId} onCreated={onCreated} onClose={() => setOpen(false)} />}
+    </div>
+  );
 }
 
 function StaffRequests({ coreApi, onOpen }) {
@@ -42,8 +65,7 @@ function StaffRequests({ coreApi, onOpen }) {
       .catch(err => setError(errorText(err)));
   }, [api, filters.state]);
   const q = filters.q.trim().toLowerCase();
-  const shown = useMemo(() => (requests || []).filter(r => !q || [r.id, r.project_number, r.project_title, r.requested_by_name, r.format_name, r.screen_name, r.screen_folder,
-    ...r.plates.map(p => p.barcode)].some(v => v !== null && v !== undefined && String(v).toLowerCase().includes(q))), [requests, q]);
+  const shown = useMemo(() => (requests || []).filter(r => matches(r, q)), [requests, q]);
   return (
     <div>
       <div className="mff-toolbar">
@@ -106,7 +128,7 @@ function RegisterPlateTab({ coreApi }) {
             <div>
               {me.canAsk && (canWrite('registerplate') || canWrite('registerplate_staff')) && (
                 <ProjectTask selection={selection} need="selected">
-                  <RequestForm key={selection.projectId} coreApi={coreApi} projectId={selection.projectId} onCreated={id => setOpenId(id)} />
+                  <AskForPlates key={selection.projectId} coreApi={coreApi} projectId={selection.projectId} onCreated={id => setOpenId(id)} />
                 </ProjectTask>
               )}
               <ProjectRequests key={`${selection.projectId}:${reloadKey}`} coreApi={coreApi} projectId={selection.projectId} onOpen={setOpenId} />

@@ -19,6 +19,8 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
   const [listing, setListing] = useState(null);
   const [listError, setListError] = useState('');
   // Paging and name filter for a folder with more files than the browser is sent at once.
+  const [seriesText, setSeriesText] = usePageState('mx.rawdata.series.q', '', v => typeof v === 'string');
+  const [nameText, setNameText] = usePageState('mx.rawdata.names.q', '', v => typeof v === 'string');
   const [big, setBig] = usePageState(`mx.rawdata.bigdir:${datasetId}`, { q: '', page: 0 }, isBigState);
 
   useEffect(() => {
@@ -31,7 +33,10 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
       });
   }, [api, datasetId, onMissing]);
 
-  const series = useSortedRows(data ? data.series.filter(s => showGone || !(s.gone_at || data.dataset.gone_at)) : [], {
+  const sq = seriesText.trim().toLowerCase();
+  const nq = nameText.trim().toLowerCase();
+  const series = useSortedRows(data ? data.series.filter(s => (showGone || !(s.gone_at || data.dataset.gone_at)) &&
+    (!sq || [relativePath(s, data.dataset), s.prefix, s.format].some(v => v && String(v).toLowerCase().includes(sq)))) : [], {
     folder: r => (data ? relativePath(r, data.dataset) : ''),
     prefix: { value: r => r.prefix, type: 'text' },
     run: { value: r => r.run, type: 'number' },
@@ -48,7 +53,7 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
   const goneAbove = Boolean(listing && data && (data.dataset.gone_at || listing.dir.gone_at || listing.crumbs.some(c => c.gone_at)));
   const isGone = r => Boolean(goneAbove || r.gone_at);
 
-  const subdirs = useSortedRows(listing ? listing.subdirs.filter(d => showGone || !isGone(d)) : [], {
+  const subdirs = useSortedRows(listing ? listing.subdirs.filter(d => (showGone || !isGone(d)) && (!nq || String(d.name).toLowerCase().includes(nq))) : [], {
     name: r => r.name,
     files: { value: r => r.total_files, type: 'number' },
     size: { value: r => r.total_bytes, type: 'number' },
@@ -56,7 +61,7 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
     state: r => (isGone(r) ? 'Gone' : r.read_error ? 'Not readable' : '')
   }, { rememberAs: 'mx.rawdata.subdirs.table' });
 
-  const files = useSortedRows(listing ? listing.files.filter(f => showGone || !isGone(f)) : [], {
+  const files = useSortedRows(listing ? listing.files.filter(f => (showGone || !isGone(f)) && (listing.serverPaged || !nq || [f.name, f.kind, f.format].some(v => v && String(v).toLowerCase().includes(nq)))) : [], {
     name: r => r.name,
     kind: r => r.kind,
     format: r => r.format,
@@ -139,7 +144,12 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
           {showSeries ? '▾' : '▸'} Image series ({formatCount(series.rows.length)})
         </button>
       </h4>
-      {showSeries && (series.rows.length === 0 ? <p className="mff-hint">No image series recorded.</p> : (
+      {showSeries && data.series.length > 0 && (
+        <div className="mff-toolbar">
+          <input className="mff-input" type="search" aria-label="Search image series" placeholder="Search series: folder, prefix, format..." value={seriesText} onChange={e => setSeriesText(e.target.value)} />
+        </div>
+      )}
+      {showSeries && (series.rows.length === 0 ? <p className="mff-hint">{data.series.length ? 'No image series match.' : 'No image series recorded.'}</p> : (
         <div className="mff-table-wrap">
           <table className="mff-table">
             <thead>
@@ -188,6 +198,11 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
           {listing.dir.read_error && <div className="mff-warning">This folder could not be read at the last scan: {listing.dir.read_error}</div>}
           {goneAbove && !ds.gone_at && <div className="mff-warning">This folder, or one above it, has gone: everything in it is shown as gone.</div>}
 
+          {!listing.serverPaged && (listing.subdirs.length + listing.files.length > 0) && (
+            <div className="mff-toolbar">
+              <input className="mff-input" type="search" aria-label="Search this folder" placeholder="Search this folder: names..." value={nameText} onChange={e => setNameText(e.target.value)} />
+            </div>
+          )}
           {subdirs.rows.length > 0 && (
             <div className="mff-table-wrap">
               <table className="mff-table">
@@ -227,7 +242,7 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
             </div>
           )}
 
-          {files.rows.length === 0 ? (subdirs.rows.length === 0 && <p className="mff-hint">This folder is empty.</p>) : (
+          {files.rows.length === 0 ? (subdirs.rows.length === 0 && <p className="mff-hint">{nq && !listing.serverPaged ? 'Nothing here matches.' : 'This folder is empty.'}</p>) : (
             <div className="mff-table-wrap">
               <table className="mff-table">
                 <thead>

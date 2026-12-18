@@ -15,9 +15,11 @@ const isText = v => typeof v === 'string';
 
 function PlateRow({ coreApi, request, plateNo, plate, isStaff, onChanged, setError }) {
   const { api, usePageState } = coreApi;
+  const { Dialog } = coreApi.ui;
   const { formatDateTime } = coreApi.dates;
   const [value, setValue, resetValue] = usePageState(`mx.registerplate.barcode:${request.id}:${plateNo}`, '', isText);
   const [busy, setBusy] = useState(false);
+  const [entering, setEntering] = useState(false);
   const editable = isStaff && (request.state === 'accepted' || request.state === 'set_up');
 
   function save(e) {
@@ -27,6 +29,7 @@ function PlateRow({ coreApi, request, plateNo, plate, isStaff, onChanged, setErr
     api.put(`/mx/plates/requests/${request.id}/plates/${plateNo}`, { barcode: value })
       .then(res => {
         resetValue();
+        setEntering(false);
         const d = res.data || {};
         const notes = [];
         if (d.barcode && d.barcode !== value.trim()) notes.push(`saved as ${d.barcode}, as RockMaker spells it`);
@@ -55,11 +58,17 @@ function PlateRow({ coreApi, request, plateNo, plate, isStaff, onChanged, setErr
       <td>{plate ? `${plate.set_up_by_name || ''} ${formatDateTime(plate.set_up_at, '')}` : ''}</td>
       {isStaff && (
         <td>
-          {editable && (
-            <form onSubmit={save} style={{ display: 'inline-flex', gap: '6px' }} aria-label={`Barcode of plate ${plateNo}`}>
-              <input className="mff-input" style={{ width: '150px' }} aria-label={`Barcode for plate ${plateNo}`} placeholder={plate ? 'Correct barcode' : 'Barcode'} value={value} onChange={e => setValue(e.target.value)} />
-              <button type="submit" className="mff-btn mff-btn-primary" disabled={busy || !value.trim()}>{plate ? 'Correct' : 'Save'}</button>
-            </form>
+          {editable && <button type="button" className="mff-btn mff-btn-primary" disabled={busy} onClick={() => setEntering(true)}>{plate ? 'Correct barcode…' : 'Give barcode…'}</button>}
+          {entering && (
+            <Dialog title={`Plate ${plateNo}: ${plate ? 'correct the barcode' : 'give the barcode'}`} onClose={() => setEntering(false)} width={420}
+              actions={[
+                <button key="cancel" type="button" className="mff-btn" onClick={() => setEntering(false)}>Cancel</button>,
+                <button key="save" type="submit" form={`mx-barcode-${request.id}-${plateNo}`} className="mff-btn mff-btn-primary" disabled={busy || !value.trim()}>{plate ? 'Correct' : 'Save'}</button>
+              ]}>
+              <form id={`mx-barcode-${request.id}-${plateNo}`} onSubmit={save} aria-label={`Barcode of plate ${plateNo}`}>
+                <input className="mff-input mff-input-block" aria-label={`Barcode for plate ${plateNo}`} placeholder={plate ? 'Correct barcode' : 'Barcode'} value={value} onChange={e => setValue(e.target.value)} />
+              </form>
+            </Dialog>
           )}
           {plate && plate.link_state !== 'linked' && <button type="button" className="mff-btn" style={{ marginLeft: '6px' }} disabled={busy} onClick={retry}>Retry link</button>}
         </td>
@@ -70,9 +79,11 @@ function PlateRow({ coreApi, request, plateNo, plate, isStaff, onChanged, setErr
 
 function RequestView({ coreApi, requestId, onBack, onMissing }) {
   const { api, usePageState, useSortedRows } = coreApi;
-  const { SortHeader } = coreApi.ui;
+  const { SortHeader, Dialog } = coreApi.ui;
   const { formatDateTime } = coreApi.dates;
   const h = helpFor(coreApi, 'registerplate');
+  const [declining, setDeclining] = useState(false);
+  const [editingNote, setEditingNote] = useState(false);
   const { userData: me } = coreApi.useAuth();
   const canWrite = useCanWrite(coreApi);
   const [data, setData] = useState(null);
@@ -117,7 +128,7 @@ function RequestView({ coreApi, requestId, onBack, onMissing }) {
   function saveNote() {
     setError('');
     api.put(`/mx/plates/requests/${requestId}/note`, { note: note || '' })
-      .then(() => { resetNote(); setMessage('Staff note saved.'); load(); })
+      .then(() => { resetNote(); setEditingNote(false); setMessage('Staff note saved.'); load(); })
       .catch(err => setError(errorText(err)));
   }
   const changed = msg => { setMessage(msg); load(); };
@@ -162,9 +173,17 @@ function RequestView({ coreApi, requestId, onBack, onMissing }) {
       </div>
       {staffAct && (r.state === 'requested' || r.state === 'accepted') && r.plates_set_up === 0 && (
         <div className="mff-toolbar">
-          <input className="mff-input" style={{ minWidth: '320px' }} aria-label="Reason for declining" placeholder="Reason for declining" value={reason} onChange={e => setReason(e.target.value)} />
-          <button type="button" className="mff-btn mff-btn-danger mff-btn-small" disabled={!reason.trim()} onClick={() => { act('decline', { reason }, 'Declined.'); resetReason(); }}>Decline</button>
+          <button type="button" className="mff-btn mff-btn-danger mff-btn-small" onClick={() => setDeclining(true)}>Decline…</button>
         </div>
+      )}
+      {declining && (
+        <Dialog title={`Decline plate request #${r.id}`} onClose={() => setDeclining(false)} width={480}
+          actions={[
+            <button key="cancel" type="button" className="mff-btn" onClick={() => setDeclining(false)}>Cancel</button>,
+            <button key="decline" type="button" className="mff-btn mff-btn-danger" disabled={!reason.trim()} onClick={() => { act('decline', { reason }, 'Declined.'); resetReason(); setDeclining(false); }}>Decline</button>
+          ]}>
+          <textarea className="mff-input mff-input-block" style={{ minHeight: '80px' }} aria-label="Reason for declining" placeholder="Reason for declining" value={reason} onChange={e => setReason(e.target.value)} />
+        </Dialog>
       )}
 
       {(r.state === 'accepted' || r.state === 'set_up' || r.plates.length > 0) && (
@@ -193,9 +212,17 @@ function RequestView({ coreApi, requestId, onBack, onMissing }) {
 
       {staffAct && (
         <div className="mff-toolbar">
-          <textarea className="mff-input" style={{ minWidth: '320px', minHeight: '40px' }} aria-label="Staff note" placeholder="Staff note" value={note === null ? (r.staff_note || '') : note} onChange={e => setNote(e.target.value)} />
-          <button type="button" className="mff-btn" disabled={note === null} onClick={saveNote}>Save note</button>
+          <button type="button" className="mff-btn" onClick={() => setEditingNote(true)}>{r.staff_note ? 'Edit staff note…' : 'Add staff note…'}</button>
         </div>
+      )}
+      {staffAct && editingNote && (
+        <Dialog title={`Staff note, plate request #${r.id}`} onClose={() => setEditingNote(false)} width={560}
+          actions={[
+            <button key="cancel" type="button" className="mff-btn" onClick={() => setEditingNote(false)}>Cancel</button>,
+            <button key="save" type="button" className="mff-btn mff-btn-primary" disabled={note === null} onClick={saveNote}>Save note</button>
+          ]}>
+          <textarea className="mff-input mff-input-block" style={{ minHeight: '120px' }} aria-label="Staff note" placeholder="Staff note" value={note === null ? (r.staff_note || '') : note} onChange={e => setNote(e.target.value)} />
+        </Dialog>
       )}
 
       <button type="button" className="mff-btn mff-btn-link" aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)}>{showHistory ? '▾' : '▸'} History ({data.events.length})</button>
