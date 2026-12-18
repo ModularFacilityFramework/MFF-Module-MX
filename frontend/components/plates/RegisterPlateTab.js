@@ -1,7 +1,7 @@
 // "Register plate for imaging": ask for crystallization plates for an MFF
 // project (core's ProjectTabs at the top, the form inside ProjectTask), see
 // the project's requests; staff also get "All requests" and handle them.
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { errorText } from '../rawdata/shared';
 import RequestForm from './RequestForm';
 import RequestView from './RequestView';
@@ -10,19 +10,17 @@ import { helpFor } from '../help';
 import { useCanWrite } from '../access';
 
 const isId = v => v === null || (Number.isInteger(v) && v > 0);
-const STAFF_FILTERS = { state: 'open', q: '' };
+const STAFF_FILTERS = { state: 'open' };
 // Help page anchors for the two lists (docs/help/mx/registerplate.md).
 const LIST_HELP = { project: 'plate-requests', staff: 'plates-staff' };
-const isText = v => typeof v === 'string';
-const matches = (r, q) => !q || [r.id, r.project_number, r.project_title, r.requested_by_name, r.format_name, r.screen_name, r.screen_folder,
-  ...r.plates.map(p => p.barcode)].some(v => v !== null && v !== undefined && String(v).toLowerCase().includes(q));
-const isFilters = v => v && typeof v === 'object' && (v.state === 'open' || v.state === 'all') && typeof v.q === 'string';
+const isFilters = v => v && typeof v === 'object' && (v.state === 'open' || v.state === 'all');
 
 function ProjectRequests({ coreApi, projectId, onOpen }) {
-  const { api, usePageState } = coreApi;
+  const { api } = coreApi;
+  const { SearchBox } = coreApi.ui;
   const [requests, setRequests] = useState(null);
   const [error, setError] = useState('');
-  const [text, setText] = usePageState('mx.registerplate.project.q', '', isText);
+  const search = coreApi.useSearchedRows(requests || [], { rememberAs: 'mx.registerplate.project' });
   const load = useCallback(() => {
     api.get('/mx/plates/requests', { params: { projectId } })
       .then(res => { setRequests(res.data.requests); setError(''); })
@@ -31,13 +29,10 @@ function ProjectRequests({ coreApi, projectId, onOpen }) {
   useEffect(load, [load]);
   if (error) return <div className="mff-error">{error}</div>;
   if (!requests) return <div className="mff-loading">Loading...</div>;
-  const q = text.trim().toLowerCase();
   return (
     <div>
-      <div className="mff-toolbar">
-        <input className="mff-input" type="search" aria-label="Search requests" placeholder="Search requests: person, barcode, screen..." value={text} onChange={e => setText(e.target.value)} />
-      </div>
-      <RequestsTable coreApi={coreApi} requests={requests.filter(r => matches(r, q))} rememberAs="mx.registerplate.projectTable" onOpen={onOpen} />
+      <SearchBox search={search} placeholder="Search requests: person, barcode, screen..." />
+      <RequestsTable coreApi={coreApi} requests={search.rows} rememberAs="mx.registerplate.projectTable" onOpen={onOpen} />
     </div>
   );
 }
@@ -55,17 +50,17 @@ function AskForPlates({ coreApi, projectId, onCreated }) {
 
 function StaffRequests({ coreApi, onOpen }) {
   const { api, usePageState } = coreApi;
+  const { SearchBox } = coreApi.ui;
   const [filters, setFilters] = usePageState('mx.registerplate.staff.filters', STAFF_FILTERS, isFilters);
   const [requests, setRequests] = useState(null);
   const [error, setError] = useState('');
+  const search = coreApi.useSearchedRows(requests || [], { rememberAs: 'mx.registerplate.staff' });
   useEffect(() => {
     setRequests(null);
     api.get('/mx/plates/requests/all', { params: { state: filters.state } })
       .then(res => { setRequests(res.data.requests); setError(''); })
       .catch(err => setError(errorText(err)));
   }, [api, filters.state]);
-  const q = filters.q.trim().toLowerCase();
-  const shown = useMemo(() => (requests || []).filter(r => matches(r, q)), [requests, q]);
   return (
     <div>
       <div className="mff-toolbar">
@@ -73,11 +68,11 @@ function StaffRequests({ coreApi, onOpen }) {
           <option value="open">Open requests (requested, accepted)</option>
           <option value="all">All requests</option>
         </select>
-        <input className="mff-input" aria-label="Filter requests" placeholder="Project, person, barcode..." value={filters.q} onChange={e => setFilters({ ...filters, q: e.target.value })} />
       </div>
+      <SearchBox search={search} placeholder="Search requests: project, person, barcode..." />
       {error && <div className="mff-error">{error}</div>}
       {!requests && !error ? <div className="mff-loading">Loading...</div>
-        : <RequestsTable coreApi={coreApi} requests={shown} rememberAs="mx.registerplate.staffTable" showProject onOpen={onOpen} />}
+        : <RequestsTable coreApi={coreApi} requests={search.rows} rememberAs="mx.registerplate.staffTable" showProject onOpen={onOpen} />}
     </div>
   );
 }

@@ -42,13 +42,12 @@ const isDraft = v => v && typeof v === 'object' && typeof v.path === 'string' &&
 
 function FoldersView({ coreApi, canManage }) {
   const { api, usePageState, useSortedRows } = coreApi;
-  const { SortHeader, ServerFolderPicker, Dialog } = coreApi.ui;
+  const { SortHeader, ServerFolderPicker, Dialog, SearchBox } = coreApi.ui;
   const { formatDateTime } = coreApi.dates;
   const h = helpFor(coreApi, 'rawdata');
   // Core's server-folder browser: Add folder picks a folder inside /home.
   const [adding, setAdding] = usePageState('mx.rawdata.folders.adding', false, v => typeof v === 'boolean');
   const [excluding, setExcluding] = usePageState('mx.rawdata.folders.excluding', false, v => typeof v === 'boolean');
-  const [text, setText] = usePageState('mx.rawdata.folders.q', '', v => typeof v === 'string');
   const [folders, setFolders] = useState(null);
   const [scanning, setScanning] = useState({});
   const [error, setError] = useState('');
@@ -93,9 +92,8 @@ function FoldersView({ coreApi, canManage }) {
     addedBy: r => r.added_by_name,
     note: r => r.note
   };
-  const q = text.trim().toLowerCase();
-  const found = r => !q || [r.path, r.note, r.added_by_name].some(v => v && String(v).toLowerCase().includes(q));
-  const active = useSortedRows(all.filter(r => r.enabled && found(r)), columns, { rememberAs: 'mx.rawdata.folders.table' });
+  const search = coreApi.useSearchedRows(all.filter(r => r.enabled), { rememberAs: 'mx.rawdata.folders', fields: ['path', 'note', 'added_by_name'] });
+  const active = useSortedRows(search.rows, columns, { rememberAs: 'mx.rawdata.folders.table' });
   const removed = useSortedRows(all.filter(r => !r.enabled), {
     path: r => r.path,
     role: r => (r.role === 'exclude' ? 'Excluded' : 'Scanned'),
@@ -219,9 +217,7 @@ function FoldersView({ coreApi, canManage }) {
       )}
 
       {all.some(r => r.enabled) && (
-        <div className="mff-toolbar">
-          <input className="mff-input" type="search" aria-label="Search folders" placeholder="Search folders: path, note, person..." value={text} onChange={e => setText(e.target.value)} />
-        </div>
+        <SearchBox search={search} placeholder="Search folders: path, note, person..." />
       )}
       {active.rows.length === 0 ? (
         <p className="mff-hint">{all.some(r => r.enabled) ? 'No folder matches.' : `No folders yet.${canManage ? ' Add the folder that holds the MX data above.' : ''}`}</p>

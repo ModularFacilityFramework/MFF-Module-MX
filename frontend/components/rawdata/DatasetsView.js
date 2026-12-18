@@ -3,14 +3,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { errorText, formatBytes, formatCount } from './shared';
 import { helpFor } from '../help';
 
-const DEFAULT_FILTERS = { year: '', trip: '', q: '', showGone: false };
-const isFilters = v => v && typeof v === 'object' && typeof v.year === 'string' && typeof v.trip === 'string' && typeof v.q === 'string' && typeof v.showGone === 'boolean';
+const DEFAULT_FILTERS = { year: '', trip: '', showGone: false };
+const isFilters = v => v && typeof v === 'object' && typeof v.year === 'string' && typeof v.trip === 'string' && typeof v.showGone === 'boolean';
 
 const STATE_LABELS = { ok: 'Scanned', incomplete: 'Incomplete', error: 'Error' };
 
 function DatasetsView({ coreApi, onOpen }) {
   const { api, usePageState, useSortedRows } = coreApi;
-  const { SortHeader } = coreApi.ui;
+  const { SortHeader, SearchBox } = coreApi.ui;
   const { formatDateTime } = coreApi.dates;
   const h = helpFor(coreApi, 'rawdata');
   const [data, setData] = useState(null);
@@ -30,13 +30,13 @@ function DatasetsView({ coreApi, onOpen }) {
   // A saved year or trip that is no longer in the data counts as "all".
   const year = years.map(String).includes(filters.year) ? filters.year : '';
   const trip = trips.includes(filters.trip) ? filters.trip : '';
-  const q = filters.q.trim().toLowerCase();
-  const shown = useMemo(() => datasets.filter(d =>
+  const filtered = useMemo(() => datasets.filter(d =>
     (filters.showGone || !d.gone_at) &&
     (!year || String(d.year) === year) &&
-    (!trip || d.trip === trip) &&
-    (!q || [d.visit, d.bag, d.trip, d.dir_path].some(v => v && String(v).toLowerCase().includes(q)))
-  ), [datasets, filters.showGone, year, trip, q]);
+    (!trip || d.trip === trip)
+  ), [datasets, filters.showGone, year, trip]);
+  const search = coreApi.useSearchedRows(filtered, { rememberAs: 'mx.rawdata.datasets', fields: ['visit', 'bag', 'trip', 'dir_path', 'year'] });
+  const shown = search.rows;
 
   const table = useSortedRows(shown, {
     year: { value: d => d.year, type: 'number' },
@@ -69,12 +69,12 @@ function DatasetsView({ coreApi, onOpen }) {
           <option value="">All trips</option>
           {trips.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
-        <input className="mff-input" placeholder="Visit, BAG or path" aria-label="Filter datasets" value={filters.q} onChange={e => set({ q: e.target.value })} />
         <label className="mff-check">
           <input type="checkbox" checked={filters.showGone} onChange={e => set({ showGone: e.target.checked })} /> {h.tip('show_gone', 'Show gone', 'gone')}
         </label>
         <span className="mff-muted" style={{ fontSize: '13px' }}>{formatCount(shown.length)} of {formatCount(datasets.length)} datasets, {formatBytes(totalBytes)}</span>
       </div>
+      <SearchBox search={search} placeholder="Search datasets: visit, BAG or path..." />
       {data.truncated && <div className="mff-warning">Only the first {formatCount(data.limit)} datasets are listed.</div>}
 
       {datasets.length === 0 ? (
