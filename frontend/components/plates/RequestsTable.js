@@ -1,6 +1,6 @@
 // A sortable table of plate requests (one project's, or all of them for staff).
 import React from 'react';
-import { formatDate, styles } from '../rawdata/shared';
+import { styles } from '../rawdata/shared';
 import { helpFor } from '../help';
 
 export const STATE_LABELS = {
@@ -23,6 +23,7 @@ export function screenLabel(r) {
 function RequestsTable({ coreApi, requests, rememberAs, showProject, onOpen }) {
   const { useSortedRows } = coreApi;
   const { SortHeader } = coreApi.ui;
+  const { formatDateTime } = coreApi.dates;
   const h = helpFor(coreApi, 'registerplate');
   const columns = {
     id: { value: r => r.id, type: 'number' },
@@ -61,14 +62,14 @@ function RequestsTable({ coreApi, requests, rememberAs, showProject, onOpen }) {
             <tr key={r.id}>
               <td style={styles.td}><button type="button" style={styles.link} onClick={() => onOpen(r.id)}>#{r.id}</button></td>
               {showProject && <td style={styles.td}>{`${r.project_number || ''} ${r.project_title || ''}`.trim()}</td>}
-              <td style={styles.td}>{formatDate(r.requested_at)}</td>
+              <td style={styles.td}>{formatDateTime(r.requested_at, '')}</td>
               <td style={styles.td}>{r.requested_by_name || ''}</td>
               <td style={styles.td}>{r.format_name}</td>
               <td style={styles.td}>{screenLabel(r)}{r.screen_other ? ' (other)' : ''}</td>
               <td style={styles.td}>{platesText(r)}</td>
               <td style={{ ...styles.td, wordBreak: 'break-all' }}>{r.plates.map(p => p.barcode).join(', ')}</td>
               <td style={styles.td}>{STATE_LABELS[r.state] || r.state}</td>
-              <td style={styles.td}>{formatDate(r.updated_at)}</td>
+              <td style={styles.td}>{formatDateTime(r.updated_at, '')}</td>
             </tr>
           ))}
         </tbody>

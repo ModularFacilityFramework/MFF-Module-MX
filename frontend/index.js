@@ -23,12 +23,8 @@
 // MX works the same with no child installed.
 import Dashboard from './components/Dashboard';
 import manifest from '../module.manifest.json';
-import { setCoreDates } from './components/rawdata/shared';
 
 export function register(coreApi) {
-  // Dates are shown with core's shared formatter (core v0.1.247; absent on an older core).
-  setCoreDates(coreApi.dates);
-
   coreApi.registerDashboardTab(manifest.id, {
     key: manifest.id,
     label: manifest.label,

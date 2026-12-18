@@ -2,7 +2,7 @@
 // Managers add, remove and exclude here, and start or stop scans: Add folder
 // and Rescan ask Nucleo (through MX's backend and core) to run guida-MX's scan.
 import React, { useCallback, useEffect, useState } from 'react';
-import { SCAN_STATE_LABELS, errorText, formatDate, styles } from './shared';
+import { SCAN_STATE_LABELS, errorText, styles } from './shared';
 import { helpFor } from '../help';
 
 const POLL_MS = 5000;
@@ -15,13 +15,14 @@ function jobLabel(job) {
   return !job.finished && fraction !== null && fraction > 0 ? `${label} ${Math.round(fraction * 100)}%` : label;
 }
 
-function JobCell({ job, unknown }) {
+function JobCell({ coreApi, job, unknown }) {
+  const { formatDateTime } = coreApi.dates;
   if (!job) return <span style={styles.muted}>{unknown ? 'Not known just now' : 'No scan asked yet'}</span>;
   const when = job.finished ? job.finishedAt : job.startedAt || job.createdAt;
   return (
     <div>
       <strong style={{ color: job.state === 'failed' ? 'var(--danger)' : job.finished ? 'var(--ink)' : 'var(--status-ok)' }}>{jobLabel(job)}</strong>
-      {when && <span style={styles.muted}> {formatDate(when)}</span>}
+      {when && <span style={styles.muted}> {formatDateTime(when, '')}</span>}
       {job.requestedById !== null && <div style={{ fontSize: '12px', ...styles.muted }}>asked by {job.requestedBy || `user ${job.requestedById}`}</div>}
       {!job.finished && job.progress && job.progress.message && <div style={{ fontSize: '12px', ...styles.muted, wordBreak: 'break-all' }}>{job.progress.message}</div>}
       {job.error && <div style={{ fontSize: '12px', ...styles.danger }}>{job.error}</div>}
@@ -42,6 +43,7 @@ const isDraft = v => v && typeof v === 'object' && typeof v.path === 'string' &&
 function FoldersView({ coreApi, canManage, folderPicker }) {
   const { api, usePageState, useSortedRows } = coreApi;
   const { SortHeader, ServerFolderPicker } = coreApi.ui;
+  const { formatDateTime } = coreApi.dates;
   const h = helpFor(coreApi, 'rawdata');
   // Core's server-folder browser (core 0.1.244+): Add folder picks a folder
   // inside /home instead of typing it. Without it, the path is typed.
@@ -252,9 +254,9 @@ function FoldersView({ coreApi, canManage, folderPicker }) {
                     {f.role === 'exclude' ? '' : SCAN_STATE_LABELS[f.scan_state] || f.scan_state}
                     {f.scan_error && <div style={{ ...styles.danger, fontSize: '12px' }}>{f.scan_error}</div>}
                   </td>
-                  <td style={styles.td}>{f.role === 'exclude' ? '' : formatDate(f.scan_finished_at)}</td>
-                  <td style={styles.td}>{f.role === 'exclude' ? '' : <JobCell job={f.job} unknown={f.jobUnknown} />}</td>
-                  <td style={styles.td}>{formatDate(f.added_at)}</td>
+                  <td style={styles.td}>{f.role === 'exclude' ? '' : formatDateTime(f.scan_finished_at, '')}</td>
+                  <td style={styles.td}>{f.role === 'exclude' ? '' : <JobCell coreApi={coreApi} job={f.job} unknown={f.jobUnknown} />}</td>
+                  <td style={styles.td}>{formatDateTime(f.added_at, '')}</td>
                   <td style={styles.td}>{f.added_by_name || ''}</td>
                   <td style={styles.td}>{f.note || ''}</td>
                   {canManage && (
@@ -293,7 +295,7 @@ function FoldersView({ coreApi, canManage, folderPicker }) {
                     <tr key={f.id}>
                       <td style={{ ...styles.td, wordBreak: 'break-all' }}>{f.path}</td>
                       <td style={styles.td}>{f.role === 'exclude' ? 'Excluded' : 'Scanned'}</td>
-                      <td style={styles.td}>{formatDate(f.removed_at)}</td>
+                      <td style={styles.td}>{formatDateTime(f.removed_at, '')}</td>
                       <td style={styles.td}>{f.removed_by_name || ''}</td>
                     </tr>
                   ))}

@@ -1,6 +1,6 @@
 // Search every recorded file by part of its name (or its visit), kind and year.
 import React, { useEffect, useState } from 'react';
-import { displayPath, errorText, formatBytes, formatCount, formatDate, styles } from './shared';
+import { displayPath, errorText, formatBytes, formatCount, styles } from './shared';
 import { helpFor } from '../help';
 
 const DEFAULT_SEARCH = { q: '', kind: '', year: '', includeGone: false, page: 0, ran: false };
@@ -10,6 +10,7 @@ const isSearch = v => v && typeof v === 'object' && typeof v.q === 'string' && t
 function SearchView({ coreApi, onOpenDataset }) {
   const { api, usePageState, useSortedRows } = coreApi;
   const { SortHeader } = coreApi.ui;
+  const { formatDateTime } = coreApi.dates;
   const h = helpFor(coreApi, 'rawdata');
   // `search` is the form; `ran` with its values is the search last run, run again on return.
   const [search, setSearch] = usePageState('mx.rawdata.search', DEFAULT_SEARCH, isSearch);
@@ -110,7 +111,7 @@ function SearchView({ coreApi, onOpenDataset }) {
                       <td style={{ ...styles.td, wordBreak: 'break-all' }}>{displayPath(f.path, f.member_path)}</td>
                       <td style={styles.td}>{f.kind}</td>
                       <td style={styles.tdNum}>{formatBytes(f.size)}</td>
-                      <td style={styles.td}>{formatDate(f.mtime)}</td>
+                      <td style={styles.td}>{formatDateTime(f.mtime, '')}</td>
                     </tr>
                   ))}
                 </tbody>

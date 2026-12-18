@@ -1,6 +1,6 @@
 // Every dataset (visit folder, e.g. lbNNNNN-NN) the scanner has recorded.
 import React, { useEffect, useMemo, useState } from 'react';
-import { errorText, formatBytes, formatCount, formatDate, styles } from './shared';
+import { errorText, formatBytes, formatCount, styles } from './shared';
 import { helpFor } from '../help';
 
 const DEFAULT_FILTERS = { year: '', trip: '', q: '', showGone: false };
@@ -11,6 +11,7 @@ const STATE_LABELS = { ok: 'Scanned', incomplete: 'Incomplete', error: 'Error' }
 function DatasetsView({ coreApi, onOpen }) {
   const { api, usePageState, useSortedRows } = coreApi;
   const { SortHeader } = coreApi.ui;
+  const { formatDateTime } = coreApi.dates;
   const h = helpFor(coreApi, 'rawdata');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -110,8 +111,8 @@ function DatasetsView({ coreApi, onOpen }) {
                   <td style={styles.tdNum}>{formatCount(d.n_series)}</td>
                   <td style={styles.tdNum}>{formatCount(d.n_images)}</td>
                   <td style={styles.td}>{d.formats || ''}</td>
-                  <td style={styles.td}>{formatDate(d.last_mtime)}</td>
-                  <td style={styles.td}>{formatDate(d.last_scan_at)}</td>
+                  <td style={styles.td}>{formatDateTime(d.last_mtime, '')}</td>
+                  <td style={styles.td}>{formatDateTime(d.last_scan_at, '')}</td>
                   <td style={styles.td} title={d.scan_error || undefined}>{d.gone_at ? 'Gone' : STATE_LABELS[d.scan_state] || d.scan_state}</td>
                 </tr>
               ))}

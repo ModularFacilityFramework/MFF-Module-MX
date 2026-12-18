@@ -6,7 +6,7 @@ import DatasetsView from './DatasetsView';
 import DatasetView from './DatasetView';
 import FoldersView from './FoldersView';
 import SearchView from './SearchView';
-import { asUtc, formatDate, styles } from './shared';
+import { asUtc, styles } from './shared';
 import { helpFor } from '../help';
 
 const VIEWS = [
@@ -24,6 +24,7 @@ function ScannerStatus({ coreApi }) {
     coreApi.api.get('/mx/rawdata/state').then(res => setState(res.data)).catch(() => setState(null));
   }, [coreApi.api]);
   if (!state) return null;
+  const { formatDateTime } = coreApi.dates;
   const h = helpFor(coreApi, 'rawdata');
   const byKey = Object.fromEntries(state.state.map(r => [r.k, r]));
   const beat = byKey['scanner.heartbeat'];
@@ -36,7 +37,7 @@ function ScannerStatus({ coreApi }) {
   const lastError = byKey['scan.last_error'] && byKey['scan.last_error'].v;
   return (
     <p style={styles.hint}>
-      {h.tip('scanner', 'Scanner')} {stale ? `last seen ${formatDate(beatText)}` : 'running'}
+      {h.tip('scanner', 'Scanner')} {stale ? `last seen ${formatDateTime(beatText, '')}` : 'running'}
       {running && !stale ? `, scanning ${current || 'a folder'}` : ''}
       {byKey['scanner.version'] && byKey['scanner.version'].v ? ` (version ${byKey['scanner.version'].v})` : ''}.
       {lastError && <span style={styles.danger}> Last error: {lastError}</span>}

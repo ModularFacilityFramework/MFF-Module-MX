@@ -2,7 +2,7 @@
 // which MX links to the project in CrystalEye), the actions this person may
 // use, the staff note, and its history.
 import React, { useCallback, useEffect, useState } from 'react';
-import { errorText, formatDate, styles } from '../rawdata/shared';
+import { errorText, styles } from '../rawdata/shared';
 import { STATE_LABELS, platesText, screenLabel } from './RequestsTable';
 import { helpFor } from '../help';
 import { useCanWrite } from '../access';
@@ -15,6 +15,7 @@ const isText = v => typeof v === 'string';
 
 function PlateRow({ coreApi, request, plateNo, plate, isStaff, onChanged, setError }) {
   const { api, usePageState } = coreApi;
+  const { formatDateTime } = coreApi.dates;
   const [value, setValue, resetValue] = usePageState(`mx.registerplate.barcode:${request.id}:${plateNo}`, '', isText);
   const [busy, setBusy] = useState(false);
   const editable = isStaff && (request.state === 'accepted' || request.state === 'set_up');
@@ -51,7 +52,7 @@ function PlateRow({ coreApi, request, plateNo, plate, isStaff, onChanged, setErr
       <td style={styles.td}>{plateNo}</td>
       <td style={styles.td}>{plate ? <strong>{plate.barcode}</strong> : <span style={styles.muted}>no barcode yet</span>}</td>
       <td style={{ ...styles.td, color: plate && plate.link_state === 'failed' ? 'var(--danger)' : undefined }}>{link}</td>
-      <td style={styles.td}>{plate ? `${plate.set_up_by_name || ''} ${formatDate(plate.set_up_at)}` : ''}</td>
+      <td style={styles.td}>{plate ? `${plate.set_up_by_name || ''} ${formatDateTime(plate.set_up_at, '')}` : ''}</td>
       {isStaff && (
         <td style={styles.td}>
           {editable && (
@@ -70,6 +71,7 @@ function PlateRow({ coreApi, request, plateNo, plate, isStaff, onChanged, setErr
 function RequestView({ coreApi, requestId, onBack, onMissing }) {
   const { api, usePageState, useSortedRows } = coreApi;
   const { SortHeader } = coreApi.ui;
+  const { formatDateTime } = coreApi.dates;
   const h = helpFor(coreApi, 'registerplate');
   const { userData: me } = coreApi.useAuth();
   const canWrite = useCanWrite(coreApi);
@@ -142,12 +144,12 @@ function RequestView({ coreApi, requestId, onBack, onMissing }) {
       {message && <div style={styles.warn}>{message}</div>}
       <div style={styles.facts}>
         <span>Project</span><span>{`${r.project_number || ''} ${r.project_title || ''}`.trim() || r.project_id}</span>
-        <span>Asked by</span><span>{r.requested_by_name || ''}, {formatDate(r.requested_at)}</span>
+        <span>Asked by</span><span>{r.requested_by_name || ''}, {formatDateTime(r.requested_at, '')}</span>
         <span>Plate format</span><span>{r.format_name}</span>
         <span>Screen</span><span>{screenLabel(r)}{r.screen_other ? ' (other / optimisation)' : ''}</span>
         <span>Plates</span><span>{platesText(r)}</span>
         {r.notes && <><span>Notes</span><span style={{ whiteSpace: 'pre-wrap' }}>{r.notes}</span></>}
-        {r.decided_by_name && <><span>{STATE_LABELS[r.state]} by</span><span>{r.decided_by_name}, {formatDate(r.decided_at)}</span></>}
+        {r.decided_by_name && <><span>{STATE_LABELS[r.state]} by</span><span>{r.decided_by_name}, {formatDateTime(r.decided_at, '')}</span></>}
         {r.decline_reason && <><span>Reason</span><span style={{ whiteSpace: 'pre-wrap' }}>{r.decline_reason}</span></>}
         {r.staff_note && <><span>Staff note</span><span style={{ whiteSpace: 'pre-wrap' }}>{r.staff_note}</span></>}
       </div>
@@ -211,7 +213,7 @@ function RequestView({ coreApi, requestId, onBack, onMissing }) {
             <tbody>
               {history.rows.map(e => (
                 <tr key={e.id}>
-                  <td style={styles.td}>{formatDate(e.at)}</td>
+                  <td style={styles.td}>{formatDateTime(e.at, '')}</td>
                   <td style={styles.td}>{e.by_name || ''}</td>
                   <td style={styles.td}>{ACTION_LABELS[e.action] || e.action}</td>
                   <td style={{ ...styles.td, whiteSpace: 'pre-wrap' }}>{e.detail || ''}</td>

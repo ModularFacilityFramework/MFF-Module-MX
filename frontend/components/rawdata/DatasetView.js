@@ -1,6 +1,6 @@
 // Inside one dataset: its facts, its image series, and its folders one at a time.
 import React, { useEffect, useState } from 'react';
-import { displayPath, errorText, formatBytes, formatCount, formatDate, relativePath, styles } from './shared';
+import { displayPath, errorText, formatBytes, formatCount, relativePath, styles } from './shared';
 import { helpFor } from '../help';
 
 const isId = v => v === null || (Number.isInteger(v) && v > 0);
@@ -9,6 +9,7 @@ const isBigState = v => v && typeof v === 'object' && typeof v.q === 'string' &&
 function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
   const { api, usePageState, useSortedRows } = coreApi;
   const { SortHeader } = coreApi.ui;
+  const { formatDateTime } = coreApi.dates;
   const h = helpFor(coreApi, 'rawdata');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -118,7 +119,7 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
         <button type="button" style={styles.buttonPlain} onClick={onBack}>← All datasets</button>
         <strong style={{ fontSize: '15px' }}>{ds.visit}</strong>
         {h.icon('dataset-page', 'Inside a dataset')}
-        {ds.gone_at && <span style={styles.warn}>Gone since {formatDate(ds.gone_at)}</span>}
+        {ds.gone_at && <span style={styles.warn}>Gone since {formatDateTime(ds.gone_at, '')}</span>}
       </div>
       <div style={styles.facts}>
         <span>Folder</span><span style={{ wordBreak: 'break-all' }}>{displayPath(ds.dir_path, ds.dir_member_path)}</span>
@@ -126,8 +127,8 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
         <span>BAG / experiment</span><span>{ds.bag || '?'} / {ds.experiment === null || ds.experiment === undefined ? '?' : ds.experiment}</span>
         <span>Files</span><span>{formatCount(ds.n_files)} ({formatBytes(ds.total_bytes)})</span>
         <span>Series / images</span><span>{formatCount(ds.n_series)} / {formatCount(ds.n_images)} {ds.formats ? `(${ds.formats})` : ''}</span>
-        <span>Data written</span><span>{formatDate(ds.first_mtime)} – {formatDate(ds.last_mtime)}</span>
-        <span>Last scan</span><span>{formatDate(ds.last_scan_at)} {ds.scan_state !== 'ok' && <span style={ds.scan_state === 'error' ? styles.danger : undefined}>({ds.scan_state}{ds.scan_error ? `: ${ds.scan_error}` : ''})</span>}</span>
+        <span>Data written</span><span>{formatDateTime(ds.first_mtime, '')} – {formatDateTime(ds.last_mtime, '')}</span>
+        <span>Last scan</span><span>{formatDateTime(ds.last_scan_at, '')} {ds.scan_state !== 'ok' && <span style={ds.scan_state === 'error' ? styles.danger : undefined}>({ds.scan_state}{ds.scan_error ? `: ${ds.scan_error}` : ''})</span>}</span>
       </div>
       <label style={{ fontSize: '13px' }}>
         <input type="checkbox" checked={showGone} onChange={e => setShowGone(e.target.checked)} /> {h.tip('show_gone', 'Show gone files and folders', 'gone')}
@@ -165,7 +166,7 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
                   <td style={styles.tdNum}>{s.last_image === null ? '' : s.last_image}</td>
                   <td style={styles.tdNum}>{formatCount(s.image_count)}</td>
                   <td style={styles.tdNum}>{formatBytes(s.total_bytes)}</td>
-                  <td style={styles.td}>{formatDate(s.last_mtime)}</td>
+                  <td style={styles.td}>{formatDateTime(s.last_mtime, '')}</td>
                 </tr>
               ))}
             </tbody>
@@ -205,7 +206,7 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
                       <td style={styles.td}><button type="button" style={styles.link} onClick={() => openDir(d.id)}>📁 {d.member_path === '/' ? `${d.name} ▸` : d.name}</button></td>
                       <td style={styles.tdNum}>{formatCount(d.total_files)}</td>
                       <td style={styles.tdNum}>{formatBytes(d.total_bytes)}</td>
-                      <td style={styles.td}>{formatDate(d.mtime)}</td>
+                      <td style={styles.td}>{formatDateTime(d.mtime, '')}</td>
                       <td style={styles.td}>{isGone(d) ? 'Gone' : d.read_error ? 'Not readable' : ''}</td>
                     </tr>
                   ))}
@@ -246,7 +247,7 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
                       <td style={styles.td}>{f.kind}</td>
                       <td style={styles.td}>{f.format || ''}</td>
                       <td style={styles.tdNum}>{formatBytes(f.size)}</td>
-                      <td style={styles.td}>{formatDate(f.mtime)}</td>
+                      <td style={styles.td}>{formatDateTime(f.mtime, '')}</td>
                       <td style={styles.td}>{isGone(f) ? 'Gone' : ''}</td>
                     </tr>
                   ))}
