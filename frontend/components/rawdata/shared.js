@@ -53,3 +53,6 @@ export const SCAN_STATE_LABELS = {
   error: 'Error',
   unreachable: 'Not reachable'
 };
+
+// What core's standalone SearchBox gives onChange: the text (or, if it passes the event, its value).
+export const textOf = v => (v && v.target ? v.target.value : String(v === null || v === undefined ? '' : v));
