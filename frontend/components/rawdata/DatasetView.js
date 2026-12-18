@@ -1,6 +1,6 @@
 // Inside one dataset: its facts, its image series, and its folders one at a time.
 import React, { useEffect, useState } from 'react';
-import { displayPath, errorText, formatBytes, formatCount, relativePath, textOf } from './shared';
+import { displayPath, errorText, formatBytes, formatCount, relativePath } from './shared';
 import { helpFor } from '../help';
 
 const isId = v => v === null || (Number.isInteger(v) && v > 0);
@@ -233,7 +233,7 @@ function DatasetView({ coreApi, datasetId, onBack, onMissing }) {
               <span className="mff-hint">
                 {formatCount(listing.fileTotal)} files: sorted, filtered and paged by the server, {formatCount(listing.pageSize)} at a time.
               </span>
-              <SearchBox value={big.q} onChange={v => setBig({ q: textOf(v), page: 0 })} placeholder="Part of a file name" label="Filter files" />
+              <SearchBox value={big.q} onChange={v => setBig({ q: v, page: 0 })} placeholder="Part of a file name" label="Filter files" />
               <button type="button" className="mff-btn" disabled={listing.page <= 0} onClick={() => setBig({ ...big, page: listing.page - 1 })}>← Previous</button>
               <span style={{ fontSize: '13px' }}>Page {listing.page + 1} of {Math.max(1, Math.ceil(listing.matched / listing.pageSize))}</span>
               <button type="button" className="mff-btn" disabled={(listing.page + 1) * listing.pageSize >= listing.matched} onClick={() => setBig({ ...big, page: listing.page + 1 })}>Next →</button>

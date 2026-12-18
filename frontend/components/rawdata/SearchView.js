@@ -1,6 +1,6 @@
 // Search every recorded file by part of its name (or its visit), kind and year.
 import React, { useEffect, useState } from 'react';
-import { displayPath, errorText, formatBytes, formatCount, textOf } from './shared';
+import { displayPath, errorText, formatBytes, formatCount } from './shared';
 import { helpFor } from '../help';
 
 const DEFAULT_SEARCH = { q: '', kind: '', year: '', includeGone: false, page: 0, ran: false };
@@ -60,7 +60,7 @@ function SearchView({ coreApi, onOpenDataset }) {
   return (
     <div>
       <form onSubmit={run} className="mff-toolbar" aria-label="Search files">
-        <SearchBox value={search.q} onChange={v => set({ q: textOf(v) })} placeholder="Part of a file name or visit" label="Name" />
+        <SearchBox value={search.q} onChange={v => set({ q: v })} placeholder="Part of a file name or visit" label="Name" />
         <select className="mff-input" aria-label="Kind" value={kinds.includes(search.kind) ? search.kind : ''} onChange={e => set({ kind: e.target.value })}>
           <option value="">Any kind</option>
           {kinds.map(k => <option key={k} value={k}>{k}</option>)}
